@@ -20,6 +20,23 @@ class CasesProvider extends ChangeNotifier {
   final CaseRepository _repository;
 
   StreamSubscription<CasesSnapshot>? _subscription;
+  Timer? _retryTimer;
+  int _permissionRetries = 0;
+
+  /// A brand-new account can reach its first read a moment before the profile
+  /// document is visible to the security rules, so the read is refused even
+  /// though the account is fine. Both the live stream and the one-shot read
+  /// climb the same short ladder before they show that refusal as an error;
+  /// a single retry was not enough and the app told a fresh reporter that
+  /// their own account was not allowed to read anything.
+  static const List<Duration> _permissionBackoff = <Duration>[
+    Duration(milliseconds: 400),
+    Duration(milliseconds: 1200),
+    Duration(milliseconds: 2500),
+  ];
+
+  static bool _isPermissionDenied(Object error) =>
+      error is FirebaseException && error.code == 'permission-denied';
   String? _uid;
   bool _asAnalyst = false;
   List<CaseFile> _cases = const <CaseFile>[];
@@ -70,21 +87,7 @@ class CasesProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      CasesSnapshot snapshot;
-      try {
-        snapshot = await _repository
-            .fetchCases(ownerId: _asAnalyst ? null : uid)
-            .timeout(const Duration(seconds: 12));
-      } on FirebaseException catch (error) {
-        // A brand new account can reach this read a moment before its profile
-        // document is visible to the rules. One short retry covers that race;
-        // anything else is reported.
-        if (error.code != 'permission-denied') rethrow;
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-        snapshot = await _repository
-            .fetchCases(ownerId: _asAnalyst ? null : uid)
-            .timeout(const Duration(seconds: 12));
-      }
+      final CasesSnapshot snapshot = await _fetchWithBackoff(uid);
       _cases = snapshot.cases;
       _fromCache = snapshot.fromCache;
       _state = snapshot.cases.isEmpty ? QueueState.empty : QueueState.ready;
@@ -96,6 +99,27 @@ class CasesProvider extends ChangeNotifier {
       _state = QueueState.error;
     }
     notifyListeners();
+  }
+
+  /// One-shot read with the permission ladder. The analyst view uses this.
+  Future<CasesSnapshot> _fetchWithBackoff(String uid) async {
+    for (int attempt = 0;; attempt++) {
+      try {
+        return await _repository
+            .fetchCases(ownerId: _asAnalyst ? null : uid)
+            .timeout(const Duration(seconds: 12));
+      } on FirebaseException catch (error) {
+        if (!_isPermissionDenied(error) ||
+            attempt >= _permissionBackoff.length) {
+          rethrow;
+        }
+        final Duration wait = _permissionBackoff[attempt];
+        debugPrint('PhishGuard queue read refused (attempt ${attempt + 1} of '
+            '${_permissionBackoff.length}), retrying in '
+            '${wait.inMilliseconds}ms: $error');
+        await Future<void>.delayed(wait);
+      }
+    }
   }
 
   void _subscribe() {
@@ -118,6 +142,7 @@ class CasesProvider extends ChangeNotifier {
         .timeout(const Duration(seconds: 12))
         .listen(
       (CasesSnapshot snapshot) {
+        _permissionRetries = 0;
         _cases = snapshot.cases;
         _fromCache = snapshot.fromCache;
         _state = snapshot.cases.isEmpty ? QueueState.empty : QueueState.ready;
@@ -125,6 +150,21 @@ class CasesProvider extends ChangeNotifier {
         notifyListeners();
       },
       onError: (Object error) {
+        // A fresh account's first read can be refused before its profile is
+        // visible to the rules. Walk the ladder before believing it.
+        if (_isPermissionDenied(error) &&
+            _permissionRetries < _permissionBackoff.length) {
+          final Duration wait = _permissionBackoff[_permissionRetries];
+          _permissionRetries++;
+          debugPrint('PhishGuard queue stream refused (attempt '
+              '$_permissionRetries of ${_permissionBackoff.length}), retrying '
+              'in ${wait.inMilliseconds}ms: $error');
+          _subscription?.cancel();
+          _subscription = null;
+          _retryTimer?.cancel();
+          _retryTimer = Timer(wait, _subscribe);
+          return;
+        }
         debugPrint('PhishGuard queue stream failed: $error');
         _error = _messageFor(error);
         _state = QueueState.error;
@@ -170,6 +210,7 @@ class CasesProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _subscription?.cancel();
     super.dispose();
   }
