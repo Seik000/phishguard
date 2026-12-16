@@ -60,13 +60,20 @@ class AuthProvider extends ChangeNotifier {
     _status = user == null ? AuthStatus.signedOut : AuthStatus.signedIn;
     notifyListeners();
     if (user != null) {
-      unawaited(_ensureProfile(user));
-      unawaited(_registerForPush(user.uid));
+      unawaited(_bootstrap(user));
     }
   }
 
-  /// Every signed-in analyst needs a profile document: the security rules read
-  /// its role before allowing anything on the shared queue.
+  /// Profile first, push second, in that order. The push registration writes
+  /// to the same users document, and if it landed first it would create the
+  /// document without a role, which the rules then refuse to patch.
+  Future<void> _bootstrap(User user) async {
+    await _ensureProfile(user);
+    await _registerForPush(user.uid);
+  }
+
+  /// Every signed-in account needs a profile document: the security rules read
+  /// its role before allowing anything on the queue.
   Future<void> _ensureProfile(User user) async {
     try {
       await _profiles.ensureProfile(
