@@ -48,14 +48,46 @@ class CasesProvider extends ChangeNotifier {
 
   void retry() {
     if (_uid == null) return;
+    if (_asAnalyst) {
+      unawaited(_loadOnce());
+      return;
+    }
     _subscription?.cancel();
     _subscription = null;
     _subscribe();
   }
 
+  /// The analyst view loads once and refreshes on demand, because the live
+  /// listener never emitted in the browser build. Reporters keep the stream.
+  Future<void> _loadOnce() async {
+    final String? uid = _uid;
+    if (uid == null) return;
+    if (_cases.isEmpty) _state = QueueState.loading;
+    _error = null;
+    notifyListeners();
+    try {
+      final CasesSnapshot snapshot =
+          await _repository.fetchCases(ownerId: _asAnalyst ? null : uid);
+      _cases = snapshot.cases;
+      _fromCache = snapshot.fromCache;
+      _state = snapshot.cases.isEmpty ? QueueState.empty : QueueState.ready;
+      _error = null;
+    } catch (error) {
+      _error = _messageFor(error);
+      _state = QueueState.error;
+    }
+    notifyListeners();
+  }
+
   void _subscribe() {
     final String? uid = _uid;
     if (uid == null) return;
+    if (_asAnalyst) {
+      _subscription?.cancel();
+      _subscription = null;
+      unawaited(_loadOnce());
+      return;
+    }
     if (_cases.isEmpty) _state = QueueState.loading;
     _error = null;
     notifyListeners();

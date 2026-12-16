@@ -74,6 +74,26 @@ class CaseRepository {
     return draft.copyWith(id: ref.id, meetingRoom: MeetingService.roomFor(ref.id));
   }
 
+  /// One-shot read of the same queue. Used for the analyst view: the live
+  /// listener proved unreliable in the browser build, and a queue that loads
+  /// with a refresh button beats a live one that never emits.
+  Future<CasesSnapshot> fetchCases({String? ownerId}) async {
+    Query<Map<String, dynamic>> query = _cases;
+    if (ownerId != null) {
+      query = query.where('ownerId', isEqualTo: ownerId);
+    }
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await query
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .get();
+    return CasesSnapshot(
+      cases: snapshot.docs
+          .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) => _fromDoc(doc))
+          .toList(growable: false),
+      fromCache: snapshot.metadata.isFromCache,
+    );
+  }
+
   /// Moves a case through the workflow. The rules allow an update to these
   /// bookkeeping fields and nothing else, so a filed verdict stays filed.
   Future<void> setStatus(String caseId, String status) {
