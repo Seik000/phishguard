@@ -32,17 +32,20 @@ class ProfileService {
     final DocumentReference<Map<String, dynamic>> ref = _doc(uid);
     final DocumentSnapshot<Map<String, dynamic>> snapshot = await ref.get();
     if (snapshot.exists) {
-      // No role here: an existing profile keeps whatever role it has, and the
-      // rules reject any attempt to change it. Promotion to analyst is done
-      // from the Firebase console, not by the client.
-      await ref.set(
-        <String, dynamic>{
-          'displayName': displayName,
-          'email': email,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      final Map<String, dynamic> data = snapshot.data() ?? <String, dynamic>{};
+      // A profile written before roles existed has no role field. Fill it in
+      // once, as the reporter role; the rules allow that single transition and
+      // no other change to a role. Any other profile keeps what it has:
+      // promotion to analyst happens in the Firebase console, never here.
+      final Map<String, dynamic> update = <String, dynamic>{
+        'displayName': displayName,
+        'email': email,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (!data.containsKey('role')) {
+        update['role'] = reporterRole;
+      }
+      await ref.set(update, SetOptions(merge: true));
       return;
     }
     await ref.set(<String, dynamic>{

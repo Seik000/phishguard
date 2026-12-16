@@ -1,18 +1,33 @@
 # PhishGuard
 
-A phishing triage app for a security analyst. You photograph a suspicious
+A phishing triage app with two roles. A reporter photographs a suspicious
 message, the phone reads the text on the device, PhishGuard pulls every link and
 address out of it, checks each domain against the public domain registry, scores
-the message and files a case with the evidence attached. Cases live in Firestore,
-screenshots in Cloud Storage, and each case has a war-room thread and a video
-call.
+the message and files a case with the evidence attached. An analyst sees the
+whole queue, comments on any case, claims it, moves its status and opens the
+war-room video call. Cases live in Firestore, screenshots in Cloud Storage.
 
 Built as the course project for the Flutter + Firebase assignment.
 
+### Roles
+
+Two roles, stored on `users/{uid}`:
+
+| role | who | can do |
+| --- | --- | --- |
+| `user` | a reporter, the default at sign-up | file a case, read and comment on their own cases |
+| `analyst` | triage | read every case, comment on any case, claim it, change its status, open the call |
+
+The role is read by the security rules with `get()`, so a client cannot assert
+its own. A client may only ever create its own profile as `user`; promotion to
+analyst is a console action. To seed an analyst, open the profile document in
+the Firestore console and set `role` to `analyst`.
+
 ### Firestore index
 
-The queue query filters on `ownerId` and orders by `createdAt`, which Firestore
-will not serve without a composite index. Create it once per project:
+The reporter's queue query filters on `ownerId` and orders by `createdAt`, which
+Firestore will not serve without a composite index. The analyst's query has no
+filter. Create the index once per project:
 
 ```
 firebase firestore:indexes        # or paste firestore.indexes.json in the console
@@ -51,7 +66,7 @@ place it appears.
 | Screen | What happens |
 | --- | --- |
 | **Sign in / sign up** | Firebase Authentication with e-mail and password. Animated switch between the two forms, field validation, Firebase error codes translated into plain English. |
-| **Triage queue** | Live Firestore stream of the analyst's cases, newest first. Loading, empty, error-with-retry and an offline banner driven by Firestore's own cache flag. |
+| **Queue** | Live Firestore stream, newest first: every case for an analyst, only their own for a reporter. Loading, empty, error-with-retry and an offline banner driven by Firestore's own cache flag. |
 | **New case** | Camera or gallery screenshot, on-device OCR (ML Kit), editable message text, indicator extraction, RDAP lookups per domain, verdict with a per-rule breakdown, then file the case. |
 | **Case detail** | Risk meter, every scoring reason, the screenshot from Cloud Storage, indicators, registry evidence, the message as received, a real-time comment thread, and a per-case Jitsi video call. |
 

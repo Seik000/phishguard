@@ -92,14 +92,14 @@ case to be yours and cannot be edited or deleted. Storage is
 ```bash
 flutter pub get
 flutter analyze          # expect no errors
-flutter test             # expect 41 passing
+flutter test             # expect 46 passing
 flutter build apk --release
 ```
 
 To run it with a working backend you need `android/app/google-services.json` from
 the Firebase project (I will hand you the file; it is gitignored on purpose).
 
-## The five questions you will probably get
+## The questions you will probably get
 
 1. **"Show me the API call."** Open `rdap_service.dart`, `lookup()`, and point at
    the two requests: bootstrap, then the registry.
@@ -110,5 +110,8 @@ the Firebase project (I will hand you the file; it is gitignored on purpose).
    `ChangeNotifier`s; `context.watch` in widgets, `context.read` in callbacks.
 4. **"Why Provider and not Bloc?"** Fewer moving parts for four screens, and the
    examiner can follow one class per concern.
-5. **"Is anything secret in the repo?"** No. Show `.gitignore`, then show that
+5. **"How do you stop a reporter reading someone else's case?"** Show the two
+   clauses in `firestore.rules`: `allow read: if isAnalyst() || (isKnownUser() &&
+   ownedByCaller())`, and the role coming from `get()`, not from the request.
+6. **"Is anything secret in the repo?"** No. Show `.gitignore`, then show that
    `google-services.json` is absent and the CI workflow restores it from a secret.

@@ -35,11 +35,10 @@ with a black box. It also runs with no API key at all.
 
 **5. Why Firestore instead of your own server?**
 Because the part that needs a server is small and Firebase already does it:
-sign-in, per-user documents, an offline cache and live updates over a stream.
-With my own server I would have spent the time on login, tokens and deployment
-instead of on triage. The trade-off is that scoring runs on the client, so a
-modified client could score differently, and there is no shared reputation
-between analysts.
+sign-in, per-user documents, roles enforced in security rules, an offline cache
+and live updates over a stream. With my own server I would have spent the time
+on login, tokens and deployment instead of on triage. The trade-off is that
+scoring runs on the client, so a modified client could score differently.
 
 **6. What happens if the registry is down or slow?**
 Each lookup has an 8 second connect and 12 second receive timeout, and a failure
@@ -58,11 +57,14 @@ it from memory. It is the fallback, not the design I would ship. With a bucket
 it uploads the file and keeps only a path and a URL.
 
 **8. How is the data protected?**
-Every case is owned by one uid and the rules check that uid on read, create,
-update and delete. A case can be updated only in the four bookkeeping fields the
-comment flow touches, so a verdict, a score or an indicator cannot be rewritten
-after it is filed. Comments can be created and never edited or deleted.
-Everything not named in the rules is closed.
+Two roles on a users document, read by the rules with get(), so a client cannot
+claim a role it does not have. A case is readable by an analyst, or by the
+reporter who owns it, and nobody else. A case can be updated only in the
+workflow fields, status, assignee and the comment counters, and the verdict,
+score, indicators and original message are compared explicitly on every update,
+so evidence cannot be rewritten by anyone, including an analyst. Comments can be
+created and never edited or deleted. Everything not named in the rules is
+closed.
 
 **9. How do you know the score is right?**
 One test pins the sample bank SMS at Malicious with those exact reasons, so the
@@ -103,10 +105,10 @@ mine, no account and no key. Jitsi's native SDK is used because Android's WebVie
 does not give WebRTC camera access without extra native plumbing.
 
 **15. What would you do next?**
-Two things first: fit the weights against a labelled set instead of my own
-judgement, and add a server-side path so scoring and validation do not run only
-on the client. After that, sharing a case with a second analyst, because today a
-case belongs to exactly one account.
+Fit the weights against a labelled set instead of my own judgement, then add a
+server-side path so scoring and validation do not run only on the client. After
+that, an admin screen for roles and an audit trail of who worked which case,
+because today promotion is a console edit.
 
 ## 2. Three places the honest answer is a known limitation
 
@@ -133,13 +135,15 @@ note instead of saved. With a bucket that limit disappears."
 
 - **Sign in / create account.** Gives the analyst an identity the database rules
   can check; nothing in the app is readable without it.
-- **Triage queue.** The worklist: how many cases, how many need action, newest
-  first, with a banner when what you see came from the cache.
+- **Queue.** The worklist, and it changes with the role: an analyst sees every
+  case with who reported it, a reporter sees only their own submissions. Same
+  screen, one query difference, enforced by the rules as well.
 - **New case.** One place to bring the evidence in, photo on Android or pasted
   text on web, run the lookups and read the verdict with its reasons before
   filing.
 - **Case detail.** The filed case as evidence: risk with reasons, indicators,
-  the message as received, and the war room thread with its video call.
+  the message as received, who reported it, and for an analyst the status
+  control, the claim button and the war room thread with its video call.
 - **Account sheet.** Who is signed in, and the sign-out that also demonstrates
   the rules.
 

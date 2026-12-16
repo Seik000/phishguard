@@ -60,11 +60,19 @@ service cloud.firestore {
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() <= 60;
 
-      // displayName, e-mail and push tokens may change. The role may not.
+      // displayName, e-mail and push tokens may change. The role may not,
+      // with one exception: a profile written before roles existed may have
+      // the reporter role filled in once, and only as 'user'.
+      function roleOk() {
+        return (!('role' in resource.data)
+                 && request.resource.data.role == 'user')
+            || request.resource.data.role == resource.data.role;
+      }
+
       allow update: if isSelf(uid)
-        && request.resource.data.role == resource.data.role
+        && roleOk()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-             ['fcmTokens', 'updatedAt', 'displayName', 'email'])
+             ['fcmTokens', 'updatedAt', 'displayName', 'email', 'role'])
         && request.resource.data.fcmTokens.size() <= 5;
 
       allow delete: if false;

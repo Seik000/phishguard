@@ -190,12 +190,19 @@ interface (`assess`) leaves room for a learned model later.
 
 - No key material in the repository. `google-services.json` is gitignored; CI
   restores it from a secret.
-- Firestore rules: a case is readable only by `resource.data.ownerId ==
-  request.auth.uid`; creation requires the caller's own uid and bounds every
-  field (title length, score range, verdict in an allowed set, indicator and
-  intel counts); update is restricted to the four counter fields; delete is
-  owner-only. Comments require the parent case to be owned by the caller and
-  cannot be edited or deleted.
+- Two roles on `users/{uid}`: `user` (reporter, the sign-up default) and
+  `analyst`. The rules read the role with `get()` on that document, so a client
+  cannot assert its own, and the only role a client may write is `user`, once,
+  at profile creation.
+- Firestore rules: a case is readable by an analyst, or by the reporter who owns
+  it. Creation requires the caller's own uid as `ownerId` and bounds every field
+  (title length, score range, verdict in an allowed set, indicator and intel
+  counts, status in an allowed set). Update is analyst-only and limited to
+  status, assignee and the comment counters, with verdict, score, indicators and
+  the original message compared explicitly so nobody can rewrite evidence.
+  Delete is limited to the reporter's own case. Comments can be created by an
+  analyst on any case, or by the reporter on their own case; `authorId` is forced
+  to the caller's uid and nothing in the thread can be edited or deleted.
 - Storage rules: `screenshots/{uid}/...` readable and writable only by that uid,
   under 5 MB, `image/*` only; every other path denied.
 - The default catch-all rule denies everything not named above.
@@ -243,6 +250,12 @@ Enabling Blaze switches the upload path on with no other change.
   as first-class states rather than hidden.
 - The scoring weights are a starting point and should be tuned against a labelled
   sample before anyone relies on them.
+- Roles are a two-value model with no admin UI: promotion to analyst is a
+  console edit, and there is no audit trail of who changed a status or claimed a
+  case beyond the last-updated timestamp.
+- A reporter can read their own case, so a hostile reporter can read the verdict
+  their own message produced; they cannot edit it, and they cannot see anyone
+  else's.
 
 ## 9. Build notes
 
