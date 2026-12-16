@@ -97,9 +97,8 @@ class RdapService {
           ),
         );
       }
-      final String url =
-          base.endsWith('/') ? '$base domain'.replaceAll(' ', '') + '/$host'
-              : '$base/domain/$host';
+      final String prefix = base.endsWith('/') ? base : '$base/';
+      final String url = '${prefix}domain/$host';
       final Response<Map<String, dynamic>> response =
           await _dio.get<Map<String, dynamic>>(
         url,
@@ -163,11 +162,11 @@ class RdapService {
         final Object? tlds = entry[0];
         final Object? urls = entry[1];
         if (tlds is! List || urls is! List) continue;
-        final String? base = urls
+        final String base = urls
             .whereType<String>()
             .firstWhere((String u) => u.startsWith('https://'),
                 orElse: () => '');
-        if (base == null || base.isEmpty) continue;
+        if (base.isEmpty) continue;
         for (final Object? tld in tlds) {
           map[tld.toString().toLowerCase()] = base;
         }

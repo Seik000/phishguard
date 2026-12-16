@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/case_comment.dart';
@@ -206,7 +206,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                                         height: 220,
                                         width: double.infinity,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) =>
+                                        errorBuilder: (_, _, _) =>
                                             const SizedBox(height: 60),
                                       )
                                     : Image.network(
@@ -228,7 +228,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                                       ),
                                     );
                                   },
-                                  errorBuilder: (_, __, ___) => Container(
+                                  errorBuilder: (_, _, _) => Container(
                                     height: 90,
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(

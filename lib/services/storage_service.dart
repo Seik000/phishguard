@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 /// Thrown when Cloud Storage is not provisioned on the project, which is the
@@ -25,8 +24,8 @@ class ScreenshotUpload {
 
 /// Screenshot evidence in Cloud Storage.
 ///
-/// Layout: screenshots/<uid>/<caseId>.jpg - the uid first so the security rule
-/// can match it without a lookup.
+/// Layout: `screenshots/<uid>/<caseId>.jpg` - the uid first so the security
+/// rule can match it without a lookup.
 class StorageService {
   StorageService({FirebaseStorage? storage})
       : _storage = storage ?? FirebaseStorage.instance;

@@ -23,6 +23,7 @@ dependencies:
   url_launcher: ^6.3.3
   shared_preferences: ^2.5.6
   jitsi_meet_flutter_sdk: ^13.4.1
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:

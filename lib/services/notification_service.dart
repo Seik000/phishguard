@@ -33,6 +33,7 @@ class NotificationService {
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
         return null;
       }
+      // ignore: deprecated_member_use
       final String? token = await _messaging.getToken();
       if (token != null) {
         await _saveToken(uid, token);
@@ -40,6 +41,7 @@ class NotificationService {
       _subscription ??= FirebaseMessaging.onMessage.listen((RemoteMessage m) {
         _foreground.add(m);
       });
+      // ignore: deprecated_member_use
       _messaging.onTokenRefresh.listen((String fresh) => _saveToken(uid, fresh));
       return token;
     } catch (_) {

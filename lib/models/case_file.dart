@@ -53,7 +53,7 @@ class CaseFile {
   final List<Indicator> indicators;
   final List<DomainIntel> intel;
 
-  /// Path in Cloud Storage, e.g. screenshots/<uid>/<caseId>.jpg
+  /// Path in Cloud Storage, for example `screenshots/<uid>/<caseId>.jpg`.
   final String? screenshotPath;
   final String? screenshotUrl;
 
