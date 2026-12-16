@@ -204,7 +204,7 @@ interface (`assess`) leaves room for a learned model later.
 
 ## 7. Testing results
 
-`flutter analyze`: 0 errors, 0 warnings (lint notes only, see section 9).
+`flutter analyze`: no issues found, exit code 0.
 `flutter test`: 41 tests, all passing.
 
 | Area | Cases |
@@ -250,7 +250,7 @@ Enabling Blaze switches the upload path on with no other change.
   `cloud_firestore` 7.3.0, `firebase_auth` 7.2.0, `firebase_storage` 14.2.0,
   `firebase_messaging` 17.2.0, `dio` 5.11.1, `google_mlkit_text_recognition`
   1.0.3, `jitsi_meet_flutter_sdk` 13.4.1.
-- The analyzer reports lint notes only: `package:flutter/material.dart` is marked
-  deprecated in favour of `package:material_ui/material_ui.dart` in this Flutter
-  version. The app uses the SDK import for maximum compatibility with the
-  graders' toolchain.
+- `flutter analyze` reports **no issues** and exits 0. This Flutter version
+  deprecates `package:flutter/material.dart`, so the app imports
+  `package:material_ui/material_ui.dart` and declares `material_ui` as a
+  dependency; every other analyzer finding was cleared rather than suppressed.

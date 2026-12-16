@@ -38,6 +38,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 is not needed for a course build and it fails on this plugin
+            // set, so minification stays off and the APK stays debuggable.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
