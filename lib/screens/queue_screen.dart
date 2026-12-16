@@ -20,25 +20,17 @@ class QueueScreen extends StatefulWidget {
 }
 
 class _QueueScreenState extends State<QueueScreen> {
-  String? _watchedUid;
-  bool? _watchedAsAnalyst;
-
-  /// The role arrives with the profile document, after the first frame. If the
-  /// subscription is built before it lands, a reporter query is left running
-  /// while the header already says "Triage queue", which is an analyst staring
-  /// at an empty list. So re-subscribe whenever the resolved role changes.
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final AuthProvider auth = Provider.of<AuthProvider>(context);
-    final String? uid = auth.user?.uid;
-    // Nothing is subscribed until the role is known, so the first query is the
-    // right one and there is no re-subscribe to get wrong.
-    if (uid == null || !auth.profileReady) return;
-    if (uid == _watchedUid && auth.isAnalyst == _watchedAsAnalyst) return;
-    _watchedUid = uid;
-    _watchedAsAnalyst = auth.isAnalyst;
-    context.read<CasesProvider>().watch(uid, asAnalyst: auth.isAnalyst);
+  /// Reconciliation runs after every frame, not once in initState and not from
+  /// didChangeDependencies: the role resolves asynchronously, and this is the
+  /// only place that is guaranteed to run again once it does. The provider
+  /// ignores the call when the uid and role are unchanged.
+  void _reconcile(CasesProvider cases, AuthProvider auth) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final String? uid = auth.user?.uid;
+      if (uid == null || !auth.profileReady) return;
+      cases.watch(uid, asAnalyst: auth.isAnalyst);
+    });
   }
 
   Future<void> _openNewCase() async {
@@ -59,6 +51,7 @@ class _QueueScreenState extends State<QueueScreen> {
   Widget build(BuildContext context) {
     final CasesProvider cases = context.watch<CasesProvider>();
     final AuthProvider auth = context.watch<AuthProvider>();
+    _reconcile(cases, auth);
 
     return Scaffold(
       appBar: AppBar(
@@ -67,7 +60,7 @@ class _QueueScreenState extends State<QueueScreen> {
           children: <Widget>[
             Text(auth.isAnalyst ? 'Triage queue' : 'My reports'),
             Text(
-              auth.displayName,
+              '${auth.displayName} · ${cases.scopeLabel}',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w400,

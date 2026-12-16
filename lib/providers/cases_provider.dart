@@ -32,6 +32,10 @@ class CasesProvider extends ChangeNotifier {
   String? get error => _error;
   bool get isFromCache => _fromCache;
 
+  /// What the current query actually asks for. Shown in the app bar so the
+  /// query shape is evidence on screen, not an inference from the title.
+  String get scopeLabel => _asAnalyst ? 'all cases' : 'my cases';
+
   int get hostileCount => _cases
       .where((CaseFile c) =>
           c.verdict == Verdict.malicious || c.verdict == Verdict.suspicious)
