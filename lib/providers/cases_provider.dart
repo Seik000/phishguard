@@ -66,9 +66,21 @@ class CasesProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final CasesSnapshot snapshot = await _repository
-          .fetchCases(ownerId: _asAnalyst ? null : uid)
-          .timeout(const Duration(seconds: 12));
+      CasesSnapshot snapshot;
+      try {
+        snapshot = await _repository
+            .fetchCases(ownerId: _asAnalyst ? null : uid)
+            .timeout(const Duration(seconds: 12));
+      } on FirebaseException catch (error) {
+        // A brand new account can reach this read a moment before its profile
+        // document is visible to the rules. One short retry covers that race;
+        // anything else is reported.
+        if (error.code != 'permission-denied') rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        snapshot = await _repository
+            .fetchCases(ownerId: _asAnalyst ? null : uid)
+            .timeout(const Duration(seconds: 12));
+      }
       _cases = snapshot.cases;
       _fromCache = snapshot.fromCache;
       _state = snapshot.cases.isEmpty ? QueueState.empty : QueueState.ready;

@@ -84,8 +84,13 @@ service cloud.firestore {
         return resource.data.ownerId == request.auth.uid;
       }
 
-      // An analyst reads the whole queue; a reporter reads their own cases.
-      allow read: if isAnalyst() || (isKnownUser() && ownedByCaller());
+      // Two independent statements, not one OR. A list query is allowed if any
+      // single statement can prove it for every result, so the analyst clause
+      // has to stand on its own: an OR that mixes a get()-based role check with
+      // an ownership check makes the query unprovable and Firestore silently
+      // drops every document instead of raising.
+      allow read: if isAnalyst();
+      allow read: if isKnownUser() && ownedByCaller();
 
       // Filing is personal: the case is written under the caller's own uid,
       // with a verdict they cannot change afterwards.
