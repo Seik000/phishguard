@@ -42,6 +42,58 @@ class RiskScorer {
     'shorte.st', 'adf.ly', 'bl.ink', 's.id', 'lnkd.in',
   };
 
+  /// TLDs that carry a disproportionate share of abuse. Not evidence on its
+  /// own; one more thing an analyst weighs.
+  static const Set<String> highAbuseTlds = <String>{
+    'top', 'xyz', 'click', 'zip', 'gq', 'tk', 'ml', 'cf', 'ga', 'work',
+    'support', 'sbs', 'rest', 'buzz', 'cam', 'icu', 'cyou', 'monster',
+  };
+
+  /// Brand name -> the registrable domains that brand actually uses. A host
+  /// that carries the name without being one of these is impersonation, which
+  /// is a claim a person can check by hand.
+  static const Map<String, Set<String>> brandDomains = <String, Set<String>>{
+    'hbl': <String>{'hbl.com'},
+    'ubl': <String>{'ubl.com'},
+    'mcb': <String>{'mcb.com.pk'},
+    'meezan': <String>{'meezanbank.com'},
+    'easypaisa': <String>{'easypaisa.com.pk'},
+    'jazzcash': <String>{'jazzcash.com.pk'},
+    'sadapay': <String>{'sadapay.pk'},
+    'nayapay': <String>{'nayapay.com'},
+    'paypal': <String>{'paypal.com'},
+    'apple': <String>{'apple.com', 'icloud.com'},
+    'microsoft': <String>{'microsoft.com', 'live.com', 'office.com'},
+    'google': <String>{'google.com', 'gmail.com'},
+    'amazon': <String>{'amazon.com'},
+    'netflix': <String>{'netflix.com'},
+    'whatsapp': <String>{'whatsapp.com'},
+    'facebook': <String>{'facebook.com'},
+    'instagram': <String>{'instagram.com'},
+    'binance': <String>{'binance.com'},
+    'coinbase': <String>{'coinbase.com'},
+    'dhl': <String>{'dhl.com'},
+    'fedex': <String>{'fedex.com'},
+    'visa': <String>{'visa.com'},
+    'mastercard': <String>{'mastercard.com'},
+    'stripe': <String>{'stripe.com'},
+  };
+
+  /// A clock the reader is being pushed against.
+  static const List<String> _deadlinePhrases = <String>[
+    'within 24 hours',
+    'within 48 hours',
+    'within 72 hours',
+    '24 hours',
+    '48 hours',
+    'account will be closed',
+    'will be suspended',
+    'will be blocked',
+    'final notice',
+    'last warning',
+    'expires today',
+  ];
+
   /// Language that only appears when someone wants a credential or a payment.
   static const List<String> _pressurePhrases = <String>[
     'verify your account',
@@ -69,6 +121,7 @@ class RiskScorer {
     required String text,
     required List<Indicator> indicators,
     required Map<String, DomainIntel> intel,
+    Set<String> unregisteredHosts = const <String>{},
   }) {
     final List<String> reasons = <String>[];
     int score = 0;
@@ -125,10 +178,40 @@ class RiskScorer {
         score += 15;
         reasons.add('$host: link shortener hides the destination (+15)');
       }
-      if (indicator.wasDefanged) {
-        score += 6;
-        reasons.add('$host: pasted defanged, the sender expected it to be '
-            'handled with care (+6)');
+    }
+
+    // 2b. The registry has no record of the name. A domain that was never
+    // registered cannot belong to the bank it claims to be.
+    for (final String host in hosts) {
+      if (unregisteredHosts.contains(host)) {
+        score += 25;
+        reasons.add('$host: the registry has no record of this domain, so it '
+            'is not registered (+25)');
+      }
+    }
+
+    // 2c. A brand name on a domain the brand does not own.
+    for (final String host in hosts) {
+      final String registrable = _registrable(host);
+      final String label = registrable.split('.').first;
+      for (final MapEntry<String, Set<String>> brand in brandDomains.entries) {
+        if (!label.contains(brand.key) && !host.contains(brand.key)) continue;
+        if (brand.value.contains(registrable)) continue;
+        score += 20;
+        reasons.add('$host: carries the ${brand.key.toUpperCase()} name but '
+            'is not ${brand.value.first} (+20)');
+        break;
+      }
+    }
+
+    // 2d. A high-abuse TLD.
+    for (final String host in hosts) {
+      final List<String> labels = host.split('.');
+      final String tld = labels.isEmpty ? '' : labels.last;
+      if (highAbuseTlds.contains(tld)) {
+        score += 10;
+        reasons.add('$host: .$tld carries a disproportionate share of abuse '
+            '(+10)');
       }
     }
 
@@ -144,17 +227,30 @@ class RiskScorer {
       reasons.add('Credential-pressure wording: ${hits.join(', ')} (+$points)');
     }
 
+    // 3a. A deadline. Pressure plus a clock is how these messages work.
+    final List<String> deadlines = <String>[];
+    for (final String phrase in _deadlinePhrases) {
+      if (haystack.contains(phrase)) deadlines.add(phrase);
+    }
+    if (deadlines.isNotEmpty) {
+      final int points = (deadlines.length * 10).clamp(0, 20);
+      score += points;
+      reasons.add('A deadline is being set: ${deadlines.join(', ')} '
+          '(+$points)');
+    }
+
     // 3b. The combination that matters most: a domain too young to have a
     // reputation, in a message that is asking for a credential. Either signal
     // alone is weak; together they are the classic phishing shape.
     final bool youngDomain = hosts.any((String host) {
       final int? age = intel[host]?.ageDays;
-      return age != null && age < 90;
+      return (age != null && age < 90) || unregisteredHosts.contains(host);
     });
     if (youngDomain && hits.isNotEmpty) {
       score += 10;
-      reasons.add('A domain under 90 days old is asking for a credential, '
-          'which is the standard phishing shape (+10)');
+      reasons.add('A domain with no history (new, or not registered at all) is '
+          'asking for a credential, which is the standard phishing shape '
+          '(+10)');
     }
 
     // 4. Nothing to look at.
@@ -179,6 +275,19 @@ class RiskScorer {
       verdict = Verdict.benign;
     }
     return RiskAssessment(score: capped, verdict: verdict, reasons: reasons);
+  }
+
+  /// The registrable domain, near enough for scoring: handles two-label
+  /// endings such as com.pk and co.uk.
+  static String _registrable(String host) {
+    final List<String> labels = host.split('.');
+    if (labels.length <= 2) return host;
+    final String secondLast = labels[labels.length - 2];
+    const Set<String> compound = <String>{'co', 'com', 'net', 'org', 'gov', 'edu', 'ac'};
+    if (compound.contains(secondLast)) {
+      return labels.sublist(labels.length - 3).join('.');
+    }
+    return labels.sublist(labels.length - 2).join('.');
   }
 
   static bool _isIpLiteral(String host) =>

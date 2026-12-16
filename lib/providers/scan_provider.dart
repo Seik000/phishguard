@@ -63,6 +63,13 @@ class ScanProvider extends ChangeNotifier {
   bool get saving => _saving;
   bool get canSave => _text.trim().isNotEmpty && !_saving;
 
+  /// Hosts the registry says it has no record of. A name that was never
+  /// registered cannot belong to the institution it claims.
+  Set<String> get unregisteredHosts => <String>{
+        for (final MapEntry<String, RdapOutcome> entry in _outcomes.entries)
+          if (entry.value.error?.failure == RdapFailure.notFound) entry.key,
+      };
+
   Map<String, DomainIntel> get intel => <String, DomainIntel>{
         for (final MapEntry<String, RdapOutcome> entry in _outcomes.entries)
           if (entry.value.intel != null) entry.key: entry.value.intel!,
@@ -81,6 +88,7 @@ class ScanProvider extends ChangeNotifier {
       text: value,
       indicators: _indicators,
       intel: intel,
+      unregisteredHosts: unregisteredHosts,
     );
     notifyListeners();
   }
@@ -165,6 +173,7 @@ class ScanProvider extends ChangeNotifier {
         text: _text,
         indicators: _indicators,
         intel: intel,
+        unregisteredHosts: unregisteredHosts,
       );
       _stage = ScanStage.ready;
     } catch (error) {
@@ -190,6 +199,7 @@ class ScanProvider extends ChangeNotifier {
       text: _text,
       indicators: _indicators,
       intel: intel,
+      unregisteredHosts: unregisteredHosts,
     );
     notifyListeners();
   }

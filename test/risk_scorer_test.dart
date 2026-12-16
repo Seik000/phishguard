@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phishguard/models/case_file.dart';
 import 'package:phishguard/models/domain_intel.dart';
 import 'package:phishguard/models/indicator.dart';
+import 'package:phishguard/utils/indicator_extractor.dart';
 import 'package:phishguard/utils/risk_scorer.dart';
 
 void main() {
@@ -122,5 +125,37 @@ void main() {
     );
     expect(result.score, 100);
     expect(result.verdict, Verdict.malicious);
+  });
+
+  test('the sample bank SMS comes out malicious, for the reasons a person gives',
+      () {
+    // The exact file the demo uses, so this cannot drift from the walkthrough.
+    final String text =
+        File('docs/samples/sample-1-fake-bank-sms.txt').readAsStringSync();
+    final ExtractionResult extraction = const IndicatorExtractor().extract(text);
+    final String host = extraction.hosts.first;
+
+    final RiskAssessment result = scorer.assess(
+      text: text,
+      indicators: extraction.indicators,
+      // The registry has no record of this name; that is what the live RDAP
+      // lookup returns for it.
+      unregisteredHosts: <String>{host},
+      intel: const <String, DomainIntel>{},
+    );
+
+    expect(result.verdict, Verdict.malicious,
+        reason: 'an obvious bank phish must not come out merely suspicious');
+    expect(result.score, greaterThanOrEqualTo(RiskScorer.maliciousThreshold));
+    expect(result.reasons.any((String r) => r.contains('not registered')),
+        isTrue);
+    expect(result.reasons.any((String r) => r.contains('HBL')), isTrue,
+        reason: 'the impersonated brand must be named');
+    expect(result.reasons.any((String r) => r.contains('deadline')), isTrue);
+    expect(
+      result.reasons.any((String r) => r.toLowerCase().contains('defang')),
+      isFalse,
+      reason: 'defanging is an analyst convention, not evidence of phishing',
+    );
   });
 }
