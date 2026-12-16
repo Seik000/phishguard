@@ -79,6 +79,31 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     }
   }
 
+  Future<void> _setStatus(CaseFile item, String status) async {
+    if (item.status == status) return;
+    try {
+      await _repository.setStatus(item.id, status);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not change the status: $error')),
+      );
+    }
+  }
+
+  Future<void> _assign(CaseFile item, AuthProvider auth) async {
+    final String? uid = auth.user?.uid;
+    if (uid == null) return;
+    try {
+      await _repository.assignTo(item.id, uid, auth.displayName);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not assign the case: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final AuthProvider auth = context.watch<AuthProvider>();
@@ -152,6 +177,58 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                                     fontSize: 12, color: AppTheme.muted),
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 16),
+                          SectionCard(
+                            title: 'CASE',
+                            icon: Icons.assignment_ind_outlined,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                _MetaLine(
+                                  label: 'Reported by',
+                                  value: item.ownerName.isEmpty
+                                      ? 'another analyst'
+                                      : item.ownerName,
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: _MetaLine(
+                                        label: 'Assigned to',
+                                        value: item.assigneeName ??
+                                            'nobody yet',
+                                      ),
+                                    ),
+                                    // Only an analyst works the queue, so only
+                                    // an analyst can claim a case.
+                                    if (auth.isAnalyst &&
+                                        item.assigneeId != auth.user?.uid)
+                                      TextButton(
+                                        onPressed: () => _assign(item, auth),
+                                        child: const Text('Assign to me'),
+                                      ),
+                                  ],
+                                ),
+                                if (auth.isAnalyst) ...<Widget>[
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: <Widget>[
+                                      for (final String value in CaseStatus.all)
+                                        ChoiceChip(
+                                          label: Text(CaseStatus.label(value)),
+                                          selected: item.status == value,
+                                          onSelected: (_) =>
+                                              _setStatus(item, value),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 16),
                           SectionCard(
@@ -490,6 +567,33 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// One "label: value" line inside the CASE card.
+class _MetaLine extends StatelessWidget {
+  const _MetaLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return RichText(
+      text: TextSpan(
+        style: const TextStyle(fontSize: 13, color: Color(0xFFCBD5E1)),
+        children: <TextSpan>[
+          TextSpan(
+            text: '$label ',
+            style: const TextStyle(color: AppTheme.muted),
+          ),
+          TextSpan(
+            text: value,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }

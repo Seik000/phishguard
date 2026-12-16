@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
+import '../services/profile_service.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
 
@@ -13,13 +14,16 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({
     AuthService? authService,
     NotificationService? notifications,
+    ProfileService? profiles,
   })  : _authService = authService ?? AuthService(),
-        _notifications = notifications ?? NotificationService() {
+        _notifications = notifications ?? NotificationService(),
+        _profiles = profiles ?? ProfileService() {
     _subscription = _authService.authStateChanges.listen(_onUser);
   }
 
   final AuthService _authService;
   final NotificationService _notifications;
+  final ProfileService _profiles;
   StreamSubscription<User?>? _subscription;
 
   AuthStatus _status = AuthStatus.unknown;
@@ -27,12 +31,19 @@ class AuthProvider extends ChangeNotifier {
   bool _busy = false;
   String? _error;
   String? _fcmToken;
+  String? _role;
 
   AuthStatus get status => _status;
   User? get user => _user;
   bool get busy => _busy;
   String? get error => _error;
   String? get fcmToken => _fcmToken;
+
+  /// `user` or `analyst` once the profile document is read. Null before that,
+  /// or when the account has no profile at all.
+  String? get role => _role;
+  bool get isAnalyst => _role == ProfileService.analystRole;
+  bool get isReporter => _role == ProfileService.reporterRole;
 
   String get displayName {
     final String? name = _user?.displayName;
@@ -49,8 +60,26 @@ class AuthProvider extends ChangeNotifier {
     _status = user == null ? AuthStatus.signedOut : AuthStatus.signedIn;
     notifyListeners();
     if (user != null) {
+      unawaited(_ensureProfile(user));
       unawaited(_registerForPush(user.uid));
     }
+  }
+
+  /// Every signed-in analyst needs a profile document: the security rules read
+  /// its role before allowing anything on the shared queue.
+  Future<void> _ensureProfile(User user) async {
+    try {
+      await _profiles.ensureProfile(
+        uid: user.uid,
+        displayName: displayName,
+        email: user.email ?? '',
+      );
+      _role = await _profiles.role(user.uid);
+    } catch (_) {
+      // A missing profile shows up as an empty queue, not as a crash.
+      _role = null;
+    }
+    notifyListeners();
   }
 
   Future<void> _registerForPush(String uid) async {

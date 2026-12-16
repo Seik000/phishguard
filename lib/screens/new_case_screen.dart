@@ -49,7 +49,11 @@ class _NewCaseScreenState extends State<NewCaseScreen> {
     final AuthProvider auth = context.read<AuthProvider>();
     final String? uid = auth.user?.uid;
     if (uid == null) return;
-    final CaseFile? saved = await scan.save(uid: uid, storage: _storage);
+    final CaseFile? saved = await scan.save(
+      uid: uid,
+      ownerName: auth.displayName,
+      storage: _storage,
+    );
     if (!mounted) return;
     if (saved == null) {
       ScaffoldMessenger.of(context).showSnackBar(

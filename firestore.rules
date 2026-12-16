@@ -2,11 +2,17 @@ rules_version = '2';
 
 // PhishGuard security rules.
 //
-// Model: a case belongs to exactly one analyst. Nothing is readable unless the
-// signed-in uid owns it, and the fields a client may change after creation are
-// limited to the ones the comment flow needs. A client can never rewrite a
-// verdict, a score or an indicator after the case is filed, so the evidence a
-// case carries cannot be edited to look better.
+// Two roles, stored in users/{uid}:
+//   user    - a reporter. Files cases and sees only the ones they filed.
+//   analyst - triage. Sees the whole queue, comments on any case, works it.
+//
+// The role is read here with get(), so a client cannot assert its own: the
+// only thing a client may write about itself is a profile whose role is 'user'.
+// Promotion to analyst happens from the Firebase console, which bypasses these
+// rules, and nothing in the app can change a role afterwards.
+//
+// Evidence is frozen. A filed verdict, score, indicator list and the original
+// message can never be rewritten by anyone, including an analyst.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -18,26 +24,67 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // The analyst's own profile: push tokens and a display name, nothing else.
+    function hasProfile() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid))
+               .data.role;
+    }
+
+    function isAnalyst() {
+      return hasProfile() && myRole() == 'analyst';
+    }
+
+    function isReporter() {
+      return hasProfile() && myRole() == 'user';
+    }
+
+    // Anyone with a profile may file and read their own cases.
+    function isKnownUser() {
+      return hasProfile() && myRole() in ['user', 'analyst'];
+    }
+
+    // The analyst's own profile. The role is chosen by the client exactly once,
+    // at creation, and only ever as 'user'.
     match /users/{uid} {
       allow read: if isSelf(uid);
-      allow create, update: if isSelf(uid)
+
+      allow create: if isSelf(uid)
         && request.resource.data.keys().hasOnly(
+             ['role', 'fcmTokens', 'updatedAt', 'displayName', 'email'])
+        && request.resource.data.role == 'user'
+        && request.resource.data.fcmTokens.size() <= 5
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 60;
+
+      // displayName, e-mail and push tokens may change. The role may not.
+      allow update: if isSelf(uid)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
              ['fcmTokens', 'updatedAt', 'displayName', 'email'])
         && request.resource.data.fcmTokens.size() <= 5;
+
       allow delete: if false;
     }
 
     match /cases/{caseId} {
 
       function ownedByCaller() {
-        return signedIn() && resource.data.ownerId == request.auth.uid;
+        return resource.data.ownerId == request.auth.uid;
       }
 
-      allow read: if ownedByCaller();
+      // An analyst reads the whole queue; a reporter reads their own cases.
+      allow read: if isAnalyst() || (isKnownUser() && ownedByCaller());
 
-      allow create: if signedIn()
+      // Filing is personal: the case is written under the caller's own uid,
+      // with a verdict they cannot change afterwards.
+      allow create: if isKnownUser()
         && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerName is string
+        && request.resource.data.ownerName.size() <= 60
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 120
@@ -50,37 +97,49 @@ service cloud.firestore {
              ['malicious', 'suspicious', 'benign', 'unknown']
         && request.resource.data.indicators.size() <= 100
         && request.resource.data.intel.size() <= 50
+        && request.resource.data.status in ['open', 'in_review', 'closed']
         // Inline evidence fallback for projects without Cloud Storage (the
         // Spark plan has no bucket). Capped well under Firestore's 1 MB.
         && (!('evidenceBase64' in request.resource.data)
              || (request.resource.data.evidenceBase64 is string
                  && request.resource.data.evidenceBase64.size() <= 800000));
 
-      // Only the bookkeeping fields the comment flow touches.
-      allow update: if ownedByCaller()
+      // Only an analyst works a case, and only in the workflow fields. The
+      // evidence is compared explicitly so a reporter cannot touch it either.
+      allow update: if isAnalyst()
         && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.verdict == resource.data.verdict
+        && request.resource.data.riskScore == resource.data.riskScore
+        && request.resource.data.rawText == resource.data.rawText
+        && request.resource.data.indicators == resource.data.indicators
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-             ['commentCount', 'lastCommentBy', 'lastCommentAt', 'updatedAt']);
+             ['status', 'assigneeId', 'assigneeName', 'commentCount',
+              'lastCommentBy', 'lastCommentAt', 'updatedAt'])
+        && request.resource.data.status in ['open', 'in_review', 'closed'];
 
-      allow delete: if ownedByCaller();
+      allow delete: if isAnalyst() && ownedByCaller();
 
-      // The war-room thread. Readable and writable only while the parent case
-      // is owned by the caller; a comment can never be edited or deleted.
+      // The war-room thread. An analyst can join any conversation; a reporter
+      // can join the one on their own case. Nothing said here is editable.
       match /comments/{commentId} {
-        function parentIsOwned() {
-          return signedIn()
-            && get(/databases/$(database)/documents/cases/$(caseId))
-                 .data.ownerId == request.auth.uid;
+        function caseOwner() {
+          return get(/databases/$(database)/documents/cases/$(caseId))
+                   .data.ownerId;
         }
 
-        allow read: if parentIsOwned();
+        function canReadCase() {
+          return isAnalyst() || (isKnownUser() && caseOwner() == request.auth.uid);
+        }
 
-        allow create: if parentIsOwned()
+        allow read: if canReadCase();
+
+        allow create: if canReadCase()
           && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() <= 60
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 2000
-          && request.resource.data.authorName.size() <= 60;
+          && request.resource.data.text.size() <= 2000;
 
         allow update, delete: if false;
       }

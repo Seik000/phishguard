@@ -144,4 +144,63 @@ void main() {
     expect(map['title'], 'Fake HBL login');
     expect(map['verdict'], 'malicious');
   });
+
+  test('a new case starts open, unassigned and attributed to its reporter', () {
+    final CaseFile caseFile = CaseFile(
+      id: '',
+      ownerId: 'uid-1',
+      ownerName: 'Sayed Wahby',
+      title: 'Fake HBL login',
+      rawText: 'verify your account',
+      verdict: Verdict.malicious,
+      riskScore: 100,
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+    );
+
+    final Map<String, dynamic> map = caseFile.toMap();
+
+    // The rules check all three on create, and an absent assignee is left out
+    // rather than written as null.
+    expect(map['status'], CaseStatus.open);
+    expect(map['ownerName'], 'Sayed Wahby');
+    expect(map.containsKey('assigneeId'), isFalse);
+    expect(map.containsKey('assigneeName'), isFalse);
+  });
+
+  test('status, assignee and reporter survive a Firestore round trip', () {
+    final CaseFile caseFile = CaseFile(
+      id: 'case-9',
+      ownerId: 'uid-1',
+      ownerName: 'Sayed Wahby',
+      title: 'Fake HBL login',
+      rawText: 'verify your account',
+      verdict: Verdict.malicious,
+      riskScore: 100,
+      status: CaseStatus.inReview,
+      assigneeId: 'uid-2',
+      assigneeName: 'Amina Analyst',
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+    );
+
+    final CaseFile parsed = CaseFile.fromMap(caseFile.toMap(), id: 'case-9');
+
+    expect(parsed.status, CaseStatus.inReview);
+    expect(parsed.assigneeId, 'uid-2');
+    expect(parsed.assigneeName, 'Amina Analyst');
+    expect(parsed.ownerName, 'Sayed Wahby');
+  });
+
+  test('a case with no status field reads as open, not broken', () {
+    final CaseFile parsed = CaseFile.fromMap(<String, dynamic>{
+      'ownerId': 'uid-1',
+      'title': 'Old case',
+      'verdict': 'malicious',
+      'riskScore': 70,
+    });
+
+    expect(parsed.status, CaseStatus.open);
+    expect(parsed.assigneeId, isNull);
+  });
 }

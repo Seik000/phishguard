@@ -8,10 +8,19 @@ import 'verdict_badge.dart';
 
 /// One row in the triage queue.
 class CaseCard extends StatelessWidget {
-  const CaseCard({super.key, required this.caseFile, required this.onTap});
+  const CaseCard({
+    super.key,
+    required this.caseFile,
+    required this.onTap,
+    this.showReporter = false,
+  });
 
   final CaseFile caseFile;
   final VoidCallback onTap;
+
+  /// Analysts see the whole queue, so each row says who reported the case.
+  /// A reporter is looking at their own cases and does not need the label.
+  final bool showReporter;
 
   @override
   Widget build(BuildContext context) {
@@ -102,6 +111,31 @@ class CaseCard extends StatelessWidget {
                             style: const TextStyle(
                                 fontSize: 11.5, color: AppTheme.muted),
                           ),
+                          if (showReporter) ...<Widget>[
+                            const SizedBox(width: 12),
+                            const Icon(Icons.person_outline_rounded,
+                                size: 13, color: AppTheme.muted),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                caseFile.ownerName.isEmpty
+                                    ? 'reporter'
+                                    : caseFile.ownerName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 11.5, color: AppTheme.muted),
+                              ),
+                            ),
+                          ],
+                          if (caseFile.status != CaseStatus.open) ...<Widget>[
+                            const SizedBox(width: 12),
+                            Text(
+                              CaseStatus.label(caseFile.status),
+                              style: const TextStyle(
+                                  fontSize: 11.5, color: AppTheme.muted),
+                            ),
+                          ],
                           if (caseFile.commentCount > 0) ...<Widget>[
                             const SizedBox(width: 12),
                             const Icon(Icons.forum_outlined,

@@ -26,9 +26,16 @@ class CaseRepository {
   CollectionReference<Map<String, dynamic>> get _cases =>
       _db.collection('cases');
 
-  Stream<CasesSnapshot> watchCases(String ownerId) {
-    return _cases
-        .where('ownerId', isEqualTo: ownerId)
+  /// The queue. An analyst passes no ownerId and sees every case; a reporter
+  /// passes their own uid and sees only what they filed. The security rules
+  /// enforce the same split, so a reporter who crafts the query still gets
+  /// nothing back.
+  Stream<CasesSnapshot> watchCases({String? ownerId}) {
+    Query<Map<String, dynamic>> query = _cases;
+    if (ownerId != null) {
+      query = query.where('ownerId', isEqualTo: ownerId);
+    }
+    return query
         .orderBy('createdAt', descending: true)
         .limit(100)
         .snapshots()
@@ -65,6 +72,24 @@ class CaseRepository {
       ..['meetingRoom'] = MeetingService.roomFor(ref.id);
     await ref.set(data);
     return draft.copyWith(id: ref.id, meetingRoom: MeetingService.roomFor(ref.id));
+  }
+
+  /// Moves a case through the workflow. The rules allow an update to these
+  /// bookkeeping fields and nothing else, so a filed verdict stays filed.
+  Future<void> setStatus(String caseId, String status) {
+    return _cases.doc(caseId).update(<String, dynamic>{
+      'status': status,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Claims a case for the signed-in analyst.
+  Future<void> assignTo(String caseId, String uid, String name) {
+    return _cases.doc(caseId).update(<String, dynamic>{
+      'assigneeId': uid,
+      'assigneeName': name,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   Future<void> addComment({

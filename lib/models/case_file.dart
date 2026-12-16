@@ -19,12 +19,36 @@ extension VerdictLabel on Verdict {
   }
 }
 
+/// Where a case is in the analyst's workflow. Only these three values are
+/// written, and the security rules check them on create and on update.
+class CaseStatus {
+  const CaseStatus._();
+
+  static const String open = 'open';
+  static const String inReview = 'in_review';
+  static const String closed = 'closed';
+
+  static const List<String> all = <String>[open, inReview, closed];
+
+  static String label(String value) {
+    switch (value) {
+      case inReview:
+        return 'In review';
+      case closed:
+        return 'Closed';
+      default:
+        return 'Open';
+    }
+  }
+}
+
 /// One triage case: a reported message, the indicators pulled out of it, the
 /// registry evidence gathered for those indicators and the verdict.
 class CaseFile {
   const CaseFile({
     required this.id,
     required this.ownerId,
+    this.ownerName = '',
     required this.title,
     required this.rawText,
     required this.verdict,
@@ -41,10 +65,21 @@ class CaseFile {
     this.lastCommentBy,
     this.lastCommentAt,
     this.meetingRoom,
+    this.status = CaseStatus.open,
+    this.assigneeId,
+    this.assigneeName,
   });
 
   final String id;
+
+  /// uid of the analyst who filed the case. The security rules force this to
+  /// the signed-in uid on create and never allow it to change.
   final String ownerId;
+
+  /// Display name of the reporter, copied onto the case so the shared queue can
+  /// show who filed it without a second read per row.
+  final String ownerName;
+
   final String title;
   final String rawText;
   final Verdict verdict;
@@ -70,6 +105,13 @@ class CaseFile {
   /// Jitsi room name for the case war room.
   final String? meetingRoom;
 
+  /// One of [CaseStatus]. The only workflow field any analyst may change.
+  final String status;
+
+  /// Who is working the case. Any analyst may claim it; it starts empty.
+  final String? assigneeId;
+  final String? assigneeName;
+
   bool get hasScreenshot =>
       (screenshotPath != null && screenshotPath!.isNotEmpty) ||
       (screenshotUrl != null && screenshotUrl!.isNotEmpty) ||
@@ -78,6 +120,7 @@ class CaseFile {
   CaseFile copyWith({
     String? id,
     String? ownerId,
+    String? ownerName,
     String? title,
     String? rawText,
     Verdict? verdict,
@@ -94,10 +137,14 @@ class CaseFile {
     String? lastCommentBy,
     DateTime? lastCommentAt,
     String? meetingRoom,
+    String? status,
+    String? assigneeId,
+    String? assigneeName,
   }) {
     return CaseFile(
       id: id ?? this.id,
       ownerId: ownerId ?? this.ownerId,
+      ownerName: ownerName ?? this.ownerName,
       title: title ?? this.title,
       rawText: rawText ?? this.rawText,
       verdict: verdict ?? this.verdict,
@@ -114,6 +161,9 @@ class CaseFile {
       lastCommentBy: lastCommentBy ?? this.lastCommentBy,
       lastCommentAt: lastCommentAt ?? this.lastCommentAt,
       meetingRoom: meetingRoom ?? this.meetingRoom,
+      status: status ?? this.status,
+      assigneeId: assigneeId ?? this.assigneeId,
+      assigneeName: assigneeName ?? this.assigneeName,
     );
   }
 
@@ -125,6 +175,7 @@ class CaseFile {
   /// would make a screenshot-less case fail the create rule.
   Map<String, dynamic> toMap() => <String, dynamic>{
         'ownerId': ownerId,
+        'ownerName': ownerName,
         'title': title,
         'rawText': rawText,
         'verdict': verdict.name,
@@ -141,12 +192,16 @@ class CaseFile {
         'lastCommentBy': lastCommentBy,
         'lastCommentAt': lastCommentAt?.toUtc().toIso8601String(),
         'meetingRoom': meetingRoom,
+        'status': status,
+        'assigneeId': assigneeId,
+        'assigneeName': assigneeName,
       }..removeWhere((String key, dynamic value) => value == null);
 
   factory CaseFile.fromMap(Map<String, dynamic> map, {String id = ''}) {
     return CaseFile(
       id: id.isEmpty ? ((map['id'] as String?) ?? '') : id,
       ownerId: (map['ownerId'] as String?) ?? '',
+      ownerName: (map['ownerName'] as String?) ?? '',
       title: (map['title'] as String?) ?? 'Untitled case',
       rawText: (map['rawText'] as String?) ?? '',
       verdict: Verdict.values.firstWhere(
@@ -179,6 +234,9 @@ class CaseFile {
       lastCommentBy: map['lastCommentBy'] as String?,
       lastCommentAt: _asDate(map['lastCommentAt']),
       meetingRoom: map['meetingRoom'] as String?,
+      status: (map['status'] as String?) ?? CaseStatus.open,
+      assigneeId: map['assigneeId'] as String?,
+      assigneeName: map['assigneeName'] as String?,
     );
   }
 

@@ -10,6 +10,9 @@ import '../services/case_repository.dart';
 enum QueueState { idle, loading, ready, empty, error }
 
 /// Owns the triage queue stream and the offline flag.
+///
+/// The query follows the role: an analyst sees every case, a reporter sees the
+/// cases they filed.
 class CasesProvider extends ChangeNotifier {
   CasesProvider({CaseRepository? repository})
       : _repository = repository ?? CaseRepository();
@@ -18,6 +21,7 @@ class CasesProvider extends ChangeNotifier {
 
   StreamSubscription<CasesSnapshot>? _subscription;
   String? _uid;
+  bool _asAnalyst = false;
   List<CaseFile> _cases = const <CaseFile>[];
   QueueState _state = QueueState.idle;
   String? _error;
@@ -33,9 +37,12 @@ class CasesProvider extends ChangeNotifier {
           c.verdict == Verdict.malicious || c.verdict == Verdict.suspicious)
       .length;
 
-  void watch(String uid) {
-    if (_uid == uid && _subscription != null) return;
+  void watch(String uid, {bool asAnalyst = false}) {
+    if (_uid == uid && _asAnalyst == asAnalyst && _subscription != null) {
+      return;
+    }
     _uid = uid;
+    _asAnalyst = asAnalyst;
     _subscribe();
   }
 
@@ -52,7 +59,9 @@ class CasesProvider extends ChangeNotifier {
     if (_cases.isEmpty) _state = QueueState.loading;
     _error = null;
     notifyListeners();
-    _subscription = _repository.watchCases(uid).listen(
+    _subscription = _repository
+        .watchCases(ownerId: _asAnalyst ? null : uid)
+        .listen(
       (CasesSnapshot snapshot) {
         _cases = snapshot.cases;
         _fromCache = snapshot.fromCache;

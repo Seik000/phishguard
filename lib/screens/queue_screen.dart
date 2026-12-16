@@ -26,7 +26,11 @@ class _QueueScreenState extends State<QueueScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final AuthProvider auth = context.read<AuthProvider>();
       final String? uid = auth.user?.uid;
-      if (uid != null) context.read<CasesProvider>().watch(uid);
+      if (uid != null) {
+        context
+            .read<CasesProvider>()
+            .watch(uid, asAnalyst: auth.isAnalyst);
+      }
     });
   }
 
@@ -37,8 +41,11 @@ class _QueueScreenState extends State<QueueScreen> {
       ),
     );
     if (!mounted) return;
-    final String? uid = context.read<AuthProvider>().user?.uid;
-    if (uid != null) context.read<CasesProvider>().watch(uid);
+    final AuthProvider auth = context.read<AuthProvider>();
+    final String? uid = auth.user?.uid;
+    if (uid != null) {
+      context.read<CasesProvider>().watch(uid, asAnalyst: auth.isAnalyst);
+    }
   }
 
   @override
@@ -51,7 +58,7 @@ class _QueueScreenState extends State<QueueScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('Triage queue'),
+            Text(auth.isAnalyst ? 'Triage queue' : 'My reports'),
             Text(
               auth.displayName,
               style: const TextStyle(
@@ -115,10 +122,14 @@ class _QueueScreenState extends State<QueueScreen> {
                 onRetry: cases.retry,
                 loadingLabel: 'Syncing cases',
                 emptyIcon: Icons.verified_user_outlined,
-                emptyTitle: 'The queue is empty',
-                emptyMessage:
-                    'Report a suspicious message and PhishGuard checks every '
-                    'link in it against the domain registry.',
+                emptyTitle: auth.isAnalyst
+                    ? 'The queue is empty'
+                    : 'You have not reported anything yet',
+                emptyMessage: auth.isAnalyst
+                    ? 'Nothing has been filed yet. Cases filed by reporters '
+                        'land here for triage.'
+                    : 'Report a suspicious message and PhishGuard checks every '
+                        'link in it against the domain registry.',
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 96),
                   children: <Widget>[
@@ -131,6 +142,7 @@ class _QueueScreenState extends State<QueueScreen> {
                     for (final CaseFile item in cases.cases)
                       CaseCard(
                         caseFile: item,
+                        showReporter: auth.isAnalyst,
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(
                             builder: (_) => CaseDetailScreen(caseId: item.id),

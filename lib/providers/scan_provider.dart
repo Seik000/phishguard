@@ -206,6 +206,7 @@ class ScanProvider extends ChangeNotifier {
 
   Future<CaseFile?> save({
     required String uid,
+    required String ownerName,
     required StorageService storage,
   }) async {
     if (!canSave) return null;
@@ -243,6 +244,7 @@ class ScanProvider extends ChangeNotifier {
       final CaseFile draft = CaseFile(
         id: '',
         ownerId: uid,
+        ownerName: ownerName,
         title: _title.trim().isEmpty ? _suggestTitle(_text) : _title.trim(),
         rawText: _text,
         verdict: _assessment.verdict,
