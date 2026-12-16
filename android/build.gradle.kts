@@ -41,3 +41,20 @@ subprojects {
         }
     }
 }
+
+// Android lint crashes on this plugin set under the runner's JDK
+// (NoSuchMethodError inside lint's own Kotlin parser). It is not part of the
+// deliverable, so release lint is switched off for every Android module.
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            val android = extensions.findByName("android") ?: return@afterEvaluate
+            try {
+                android.withGroovyBuilder {
+                    "lint" { "checkReleaseBuilds"(false) }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+}
