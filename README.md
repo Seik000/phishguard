@@ -9,6 +9,18 @@ call.
 
 Built as the course project for the Flutter + Firebase assignment.
 
+### Firestore index
+
+The queue query filters on `ownerId` and orders by `createdAt`, which Firestore
+will not serve without a composite index. Create it once per project:
+
+```
+firebase firestore:indexes        # or paste firestore.indexes.json in the console
+```
+
+The definition is in `firestore.indexes.json`. Without it the queue fails with
+`failed-precondition` and shows the error state with a Retry button.
+
 ## Web build
 
 The same codebase builds for the browser:
