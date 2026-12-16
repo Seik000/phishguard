@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/case_comment.dart';
 import '../models/case_file.dart';
@@ -120,15 +121,25 @@ class CaseRepository {
     required CaseComment comment,
   }) async {
     final DocumentReference<Map<String, dynamic>> caseRef = _cases.doc(caseId);
+    // The comment document is the record. The counters on the case are
+    // bookkeeping, so they are written separately and a failure there is
+    // logged, not surfaced as a failed comment. A case filed before those
+    // fields existed can refuse the counter write after the comment is
+    // already stored; reporting that as "Comment failed" told the user their
+    // note was lost when it had been saved, and the retry posted it twice.
     await caseRef.collection('comments').doc().set(
       comment.toMap()..['createdAt'] = FieldValue.serverTimestamp(),
     );
-    await caseRef.update(<String, dynamic>{
-      'commentCount': FieldValue.increment(1),
-      'lastCommentBy': comment.authorName,
-      'lastCommentAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      await caseRef.update(<String, dynamic>{
+        'commentCount': FieldValue.increment(1),
+        'lastCommentBy': comment.authorName,
+        'lastCommentAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      debugPrint('Comment saved; case counter update refused: $error');
+    }
   }
 
   Future<void> deleteCase(String caseId) => _cases.doc(caseId).delete();

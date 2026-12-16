@@ -81,7 +81,7 @@ class _AuthScreenState extends State<AuthScreen>
                     const _Brand(),
                     const SizedBox(height: 28),
                     Text(
-                      _isSignUp ? 'Create your analyst account' : 'Sign in',
+                      _isSignUp ? 'Create your account' : 'Sign in',
                       style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
