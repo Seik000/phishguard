@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -198,7 +200,16 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                               icon: Icons.image_outlined,
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.network(
+                                child: item.evidenceBase64 != null
+                                    ? Image.memory(
+                                        base64Decode(item.evidenceBase64!),
+                                        height: 220,
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const SizedBox(height: 60),
+                                      )
+                                    : Image.network(
                                   item.screenshotUrl ??
                                       item.screenshotPath ??
                                       '',

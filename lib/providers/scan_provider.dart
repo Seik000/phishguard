@@ -47,6 +47,7 @@ class ScanProvider extends ChangeNotifier {
   RiskAssessment _assessment = RiskAssessment.empty;
   String? _error;
   bool _saving = false;
+  String? _evidenceNote;
 
   String? get imagePath => _imagePath;
   ScanStage get stage => _stage;
@@ -57,6 +58,7 @@ class ScanProvider extends ChangeNotifier {
   Map<String, RdapOutcome> get outcomes => _outcomes;
   RiskAssessment get assessment => _assessment;
   String? get error => _error;
+  String? get evidenceNote => _evidenceNote;
   bool get saving => _saving;
   bool get canSave => _text.trim().isNotEmpty && !_saving;
 
@@ -87,8 +89,8 @@ class ScanProvider extends ChangeNotifier {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
-        maxWidth: 1800,
-        imageQuality: 85,
+        maxWidth: 1200,
+        imageQuality: 70,
       );
       if (picked == null) return;
       _imagePath = picked.path;
@@ -198,17 +200,29 @@ class ScanProvider extends ChangeNotifier {
     try {
       String? screenshotPath;
       String? screenshotUrl;
+      String? evidenceBase64;
       final String? path = _imagePath;
       if (path != null) {
         final File file = File(path);
         if (await file.exists()) {
-          final ScreenshotUpload upload = await storage.uploadScreenshot(
-            uid: uid,
-            caseId: 'pending-${DateTime.now().millisecondsSinceEpoch}',
-            file: file,
-          );
-          screenshotPath = upload.path;
-          screenshotUrl = upload.downloadUrl;
+          try {
+            final ScreenshotUpload upload = await storage.uploadScreenshot(
+              uid: uid,
+              caseId: 'pending-${DateTime.now().millisecondsSinceEpoch}',
+              file: file,
+            );
+            screenshotPath = upload.path;
+            screenshotUrl = upload.downloadUrl;
+          } on StorageUnavailable {
+            // Cloud Storage needs the Blaze plan on this project, so the
+            // screenshot travels inline with the case instead. Capped in
+            // StorageService.inlineBase64 so the document stays under 1 MB.
+            evidenceBase64 = await storage.inlineBase64(file);
+            if (evidenceBase64 == null) {
+              _evidenceNote =
+                  'Screenshot was too large to keep without Cloud Storage.';
+            }
+          }
         }
       }
       final DateTime now = DateTime.now().toUtc();
@@ -224,6 +238,7 @@ class ScanProvider extends ChangeNotifier {
         intel: intel.values.toList(growable: false),
         screenshotPath: screenshotPath,
         screenshotUrl: screenshotUrl,
+        evidenceBase64: evidenceBase64,
         createdAt: now,
         updatedAt: now,
       );

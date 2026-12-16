@@ -222,10 +222,21 @@ queue renders from cache and the banner appears.
 
 ---
 
+## 7.1 A note on Cloud Storage
+
+Cloud Storage for Firebase now requires the Blaze billing plan on a new
+project; the console will not create a bucket on the free plan. Rather than put a
+card on the account, the app keeps the full Storage implementation and adds a
+documented fallback: when no bucket exists, the screenshot is stored as a capped
+base64 JPEG on the case document, and the case screen renders it the same way.
+Enabling Blaze switches the upload path on with no other change.
+
 ## 8. Limitations, stated plainly
 
 - Cloud Functions are not used, so push notifications are sent from the Firebase
   console for the demo.
+- Cloud Storage is billing-gated on new projects; the inline fallback is
+  described in 7.1.
 - The Jitsi room is derived from the case id and is not token-protected; fine for
   a demo, not for production.
 - RDAP has no entry for a few TLDs and some registries are slow; both are handled

@@ -49,7 +49,12 @@ service cloud.firestore {
         && request.resource.data.verdict in
              ['malicious', 'suspicious', 'benign', 'unknown']
         && request.resource.data.indicators.size() <= 100
-        && request.resource.data.intel.size() <= 50;
+        && request.resource.data.intel.size() <= 50
+        // Inline evidence fallback for projects without Cloud Storage (the
+        // Spark plan has no bucket). Capped well under Firestore's 1 MB.
+        && (!('evidenceBase64' in request.resource.data)
+             || (request.resource.data.evidenceBase64 is string
+                 && request.resource.data.evidenceBase64.size() <= 800000));
 
       // Only the bookkeeping fields the comment flow touches.
       allow update: if ownedByCaller()

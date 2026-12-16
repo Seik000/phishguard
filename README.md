@@ -160,6 +160,15 @@ model round-trips and tolerance of missing fields, and the widget states
 
 ## Known limits, stated plainly
 
+- **Cloud Storage needs the Blaze plan on a new Firebase project.** The console
+  refuses to create a bucket on the free plan ("Storage requires a billing
+  account (Blaze)"). This project does not put a card on the account, so the app
+  keeps the full Cloud Storage path (`StorageService`, `storage.rules`, a
+  `screenshots/<uid>/<caseId>.jpg` layout) and falls back to a capped base64
+  image on the case document when the bucket is missing. Flip
+  `StorageUnavailable` off by enabling Blaze and the same code uploads to the
+  bucket with no other change.
+
 - **Push notifications** are demonstrated by sending a message from the Firebase
   console's Cloud Messaging composer. Cloud Functions would need the Blaze plan
   and a card on the project, which this project does not use.

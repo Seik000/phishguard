@@ -34,6 +34,7 @@ class CaseFile {
     this.intel = const <DomainIntel>[],
     this.screenshotPath,
     this.screenshotUrl,
+    this.evidenceBase64,
     required this.createdAt,
     required this.updatedAt,
     this.commentCount = 0,
@@ -56,6 +57,10 @@ class CaseFile {
   final String? screenshotPath;
   final String? screenshotUrl;
 
+  /// Fallback evidence for projects where Cloud Storage is unavailable (it
+  /// needs the Blaze plan): a capped base64 JPEG stored on the case document.
+  final String? evidenceBase64;
+
   final DateTime createdAt;
   final DateTime updatedAt;
   final int commentCount;
@@ -67,7 +72,8 @@ class CaseFile {
 
   bool get hasScreenshot =>
       (screenshotPath != null && screenshotPath!.isNotEmpty) ||
-      (screenshotUrl != null && screenshotUrl!.isNotEmpty);
+      (screenshotUrl != null && screenshotUrl!.isNotEmpty) ||
+      (evidenceBase64 != null && evidenceBase64!.isNotEmpty);
 
   CaseFile copyWith({
     String? id,
@@ -81,6 +87,7 @@ class CaseFile {
     List<DomainIntel>? intel,
     String? screenshotPath,
     String? screenshotUrl,
+    String? evidenceBase64,
     DateTime? createdAt,
     DateTime? updatedAt,
     int? commentCount,
@@ -100,6 +107,7 @@ class CaseFile {
       intel: intel ?? this.intel,
       screenshotPath: screenshotPath ?? this.screenshotPath,
       screenshotUrl: screenshotUrl ?? this.screenshotUrl,
+      evidenceBase64: evidenceBase64 ?? this.evidenceBase64,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       commentCount: commentCount ?? this.commentCount,
@@ -122,6 +130,7 @@ class CaseFile {
         'intel': intel.map((DomainIntel d) => d.toMap()).toList(),
         'screenshotPath': screenshotPath,
         'screenshotUrl': screenshotUrl,
+        'evidenceBase64': evidenceBase64,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'commentCount': commentCount,
@@ -159,6 +168,7 @@ class CaseFile {
           const <DomainIntel>[],
       screenshotPath: map['screenshotPath'] as String?,
       screenshotUrl: map['screenshotUrl'] as String?,
+      evidenceBase64: map['evidenceBase64'] as String?,
       createdAt: _asDate(map['createdAt']) ?? DateTime.now().toUtc(),
       updatedAt: _asDate(map['updatedAt']) ?? DateTime.now().toUtc(),
       commentCount: _asInt(map['commentCount']),
