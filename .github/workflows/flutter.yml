@@ -31,10 +31,17 @@ jobs:
       - name: Unit and widget tests
         run: flutter test
 
-      # The Firebase config is never committed. It arrives as a base64 secret.
+      # The Firebase config is never committed. It arrives as a base64 secret,
+      # and the build still works without it (the app then shows its setup
+      # screen instead of starting, which is the honest behaviour for a clone).
       - name: Restore google-services.json
-        if: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
-        run: echo "$GOOGLE_SERVICES_JSON" | base64 -d > android/app/google-services.json
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > android/app/google-services.json
+            echo "Firebase config restored."
+          else
+            echo "No GOOGLE_SERVICES_JSON secret set; building without Firebase config."
+          fi
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
