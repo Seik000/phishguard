@@ -9,6 +9,31 @@ call.
 
 Built as the course project for the Flutter + Firebase assignment.
 
+## Web build
+
+The same codebase builds for the browser:
+
+```
+flutter build web --release --base-href /phishguard/ \
+  --dart-define=FIREBASE_WEB_API_KEY=... \
+  --dart-define=FIREBASE_WEB_APP_ID=... \
+  --dart-define=FIREBASE_WEB_MESSAGING_SENDER_ID=... \
+  --dart-define=FIREBASE_WEB_PROJECT_ID=... \
+  --dart-define=FIREBASE_WEB_AUTH_DOMAIN=... \
+  --dart-define=FIREBASE_WEB_STORAGE_BUCKET=...
+```
+
+Text recognition (ML Kit) has no browser implementation, so on the web the
+photo buttons are replaced by the paste box: paste the message and press
+Analyse indicators. The video call opens the same Jitsi room in a new tab.
+
+A Firebase web config is not a secret: it identifies the project and ships
+inside the JavaScript of every Firebase web app, by design. What protects the
+project is the Firestore rules and the Auth authorised-domain list, not the key.
+The key is still never committed as source - it is injected at build time with
+`--dart-define` - and the deployed bundle in the `gh-pages` branch is the only
+place it appears.
+
 ## What it does, screen by screen
 
 | Screen | What happens |

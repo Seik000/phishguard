@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -38,6 +37,7 @@ class ScanProvider extends ChangeNotifier {
   final ImagePicker _picker = ImagePicker();
 
   String? _imagePath;
+  Uint8List? _imageBytes;
   ScanStage _stage = ScanStage.idle;
   String _text = '';
   String _title = '';
@@ -50,6 +50,7 @@ class ScanProvider extends ChangeNotifier {
   String? _evidenceNote;
 
   String? get imagePath => _imagePath;
+  Uint8List? get imageBytes => _imageBytes;
   ScanStage get stage => _stage;
   String get text => _text;
   String get title => _title;
@@ -94,6 +95,7 @@ class ScanProvider extends ChangeNotifier {
       );
       if (picked == null) return;
       _imagePath = picked.path;
+      _imageBytes = await picked.readAsBytes();
       notifyListeners();
       await readImage();
     } catch (error) {
@@ -125,7 +127,10 @@ class ScanProvider extends ChangeNotifier {
       _stage = ScanStage.idle;
       setText(recognised);
     } catch (error) {
-      _error = 'Text recognition failed: $error';
+      _error = kIsWeb
+          ? 'Text recognition runs on the phone, not in a browser. Type or '
+              'paste the message text below and press Analyse indicators.'
+          : 'Text recognition failed: $error';
       _stage = ScanStage.failed;
       notifyListeners();
     }
@@ -201,15 +206,14 @@ class ScanProvider extends ChangeNotifier {
       String? screenshotPath;
       String? screenshotUrl;
       String? evidenceBase64;
-      final String? path = _imagePath;
-      if (path != null) {
-        final File file = File(path);
-        if (await file.exists()) {
+      final Uint8List? bytes = _imageBytes;
+      if (bytes != null && bytes.isNotEmpty) {
+        {
           try {
             final ScreenshotUpload upload = await storage.uploadScreenshot(
               uid: uid,
               caseId: 'pending-${DateTime.now().millisecondsSinceEpoch}',
-              file: file,
+              bytes: bytes,
             );
             screenshotPath = upload.path;
             screenshotUrl = upload.downloadUrl;
@@ -217,7 +221,7 @@ class ScanProvider extends ChangeNotifier {
             // Cloud Storage needs the Blaze plan on this project, so the
             // screenshot travels inline with the case instead. Capped in
             // StorageService.inlineBase64 so the document stays under 1 MB.
-            evidenceBase64 = await storage.inlineBase64(file);
+            evidenceBase64 = await storage.inlineBase64(bytes);
             if (evidenceBase64 == null) {
               _evidenceNote =
                   'Screenshot was too large to keep without Cloud Storage.';
@@ -256,6 +260,7 @@ class ScanProvider extends ChangeNotifier {
 
   void reset() {
     _imagePath = null;
+    _imageBytes = null;
     _text = '';
     _title = '';
     _notes = const <String>[];

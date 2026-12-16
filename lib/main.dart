@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'firebase_web_config.dart';
 import 'theme/app_theme.dart';
 
 /// Handles a push while the app is in the background or closed. Android shows
@@ -19,14 +20,29 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Object? setupError;
   try {
-    await Firebase.initializeApp();
-    // Offline persistence: the queue opens from the device cache with no
-    // network, which is the offline case in the report.
-    FirebaseFirestore.instance.settings = const Settings(
-      persistenceEnabled: true,
-      cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-    );
-    FirebaseMessaging.onBackgroundMessage(_backgroundPush);
+    if (kIsWeb) {
+      final FirebaseOptions? options = webFirebaseOptions();
+      if (options == null) {
+        throw StateError(
+          'The web build was compiled without its Firebase options. Rebuild '
+          'with the --dart-define values listed in the README (web section).',
+        );
+      }
+      await Firebase.initializeApp(options: options);
+      // The browser keeps its own cache; the unlimited-cache setting is an
+      // Android/desktop option and is rejected on web.
+      FirebaseFirestore.instance.settings =
+          const Settings(persistenceEnabled: true);
+    } else {
+      await Firebase.initializeApp();
+      // Offline persistence: the queue opens from the device cache with no
+      // network, which is the offline case in the report.
+      FirebaseFirestore.instance.settings = const Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      );
+      FirebaseMessaging.onBackgroundMessage(_backgroundPush);
+    }
   } catch (error) {
     setupError = error;
   }
@@ -73,7 +89,9 @@ class _SetupErrorApp extends StatelessWidget {
                   const SizedBox(height: 10),
                   const Text(
                     'Add android/app/google-services.json from the Firebase '
-                    'console, then rebuild. The README has the exact steps.',
+                    'console, then rebuild. The README has the exact steps. '
+                    'For the web build, pass the FIREBASE_WEB_* --dart-define '
+                    'values described in the README.',
                     style: TextStyle(color: AppTheme.muted, height: 1.45),
                   ),
                   const SizedBox(height: 18),

@@ -1,5 +1,5 @@
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -95,19 +95,27 @@ class _NewCaseScreenState extends State<NewCaseScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      if (scan.imagePath != null)
+                      if (scan.imageBytes != null)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.file(
-                            File(scan.imagePath!),
+                          child: Image.memory(
+                            scan.imageBytes!,
                             height: 180,
                             width: double.infinity,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
                         ),
-                      if (scan.imagePath != null) const SizedBox(height: 12),
-                      Row(
+                      if (scan.imageBytes != null) const SizedBox(height: 12),
+                      if (kIsWeb)
+                        const Text(
+                          'Reading a photo needs the phone app (on-device text '
+                          'recognition). In the browser, paste the message text '
+                          'below and press Analyse indicators.',
+                          style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                        ),
+                      if (!kIsWeb)
+                        Row(
                         children: <Widget>[
                           Expanded(
                             child: OutlinedButton.icon(

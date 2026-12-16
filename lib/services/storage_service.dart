@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:firebase_storage/firebase_storage.dart';
 
@@ -25,7 +25,8 @@ class ScreenshotUpload {
 /// Screenshot evidence in Cloud Storage.
 ///
 /// Layout: `screenshots/<uid>/<caseId>.jpg` - the uid first so the security
-/// rule can match it without a lookup.
+/// rule can match it without a lookup. Bytes rather than a `File` so the same
+/// code runs on Android and in a browser, where there is no filesystem.
 class StorageService {
   StorageService({FirebaseStorage? storage})
       : _storage = storage ?? FirebaseStorage.instance;
@@ -37,17 +38,17 @@ class StorageService {
   Future<ScreenshotUpload> uploadScreenshot({
     required String uid,
     required String caseId,
-    required File file,
+    required Uint8List bytes,
   }) async {
-    final int size = await file.length();
-    if (size > maxBytes) {
-      throw StateError('Screenshot is ${(size / 1024 / 1024).toStringAsFixed(1)} MB, over the 5 MB limit.');
+    if (bytes.length > maxBytes) {
+      throw StateError(
+          'Screenshot is ${(bytes.length / 1024 / 1024).toStringAsFixed(1)} MB, over the 5 MB limit.');
     }
     final String path = 'screenshots/$uid/$caseId.jpg';
     try {
       final Reference reference = _storage.ref(path);
-      final UploadTask task = reference.putFile(
-        file,
+      final UploadTask task = reference.putData(
+        bytes,
         SettableMetadata(contentType: 'image/jpeg'),
       );
       final TaskSnapshot snapshot = await task;
@@ -63,10 +64,8 @@ class StorageService {
   /// Small enough to live on a Firestore document (1 MB limit per document).
   static const int maxInlineBytes = 600000;
 
-  Future<String?> inlineBase64(File file) async {
-    final int size = await file.length();
-    if (size > maxInlineBytes) return null;
-    final List<int> bytes = await file.readAsBytes();
+  Future<String?> inlineBase64(Uint8List bytes) async {
+    if (bytes.length > maxInlineBytes) return null;
     return base64Encode(bytes);
   }
 
