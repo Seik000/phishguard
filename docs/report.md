@@ -213,7 +213,7 @@ interface (`assess`) leaves room for a learned model later.
 ## 7. Testing results
 
 `flutter analyze`: no issues found, exit code 0.
-`flutter test`: 41 tests, all passing.
+`flutter test`: 46 tests, all passing.
 
 | Area | Cases |
 | --- | --- |

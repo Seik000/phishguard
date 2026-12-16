@@ -199,7 +199,7 @@ API key anywhere in the source.
 
 ```bash
 flutter analyze   # no errors, no warnings
-flutter test      # 41 tests
+flutter test      # 46 tests
 ```
 
 What they cover: indicator extraction (defanged links, e-mail versus domain,
