@@ -82,10 +82,13 @@ class CaseRepository {
     if (ownerId != null) {
       query = query.where('ownerId', isEqualTo: ownerId);
     }
+    // Server source on purpose: the default source silently falls back to the
+    // local cache when the server refuses the read, which turned a permission
+    // failure into an empty queue with no error anywhere.
     final QuerySnapshot<Map<String, dynamic>> snapshot = await query
         .orderBy('createdAt', descending: true)
         .limit(100)
-        .get();
+        .get(const GetOptions(source: Source.server));
     return CasesSnapshot(
       cases: snapshot.docs
           .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) => _fromDoc(doc))
