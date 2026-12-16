@@ -66,13 +66,16 @@ class CasesProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final CasesSnapshot snapshot =
-          await _repository.fetchCases(ownerId: _asAnalyst ? null : uid);
+      final CasesSnapshot snapshot = await _repository
+          .fetchCases(ownerId: _asAnalyst ? null : uid)
+          .timeout(const Duration(seconds: 12));
       _cases = snapshot.cases;
       _fromCache = snapshot.fromCache;
       _state = snapshot.cases.isEmpty ? QueueState.empty : QueueState.ready;
       _error = null;
     } catch (error) {
+      // Surface the real thing: a silent loading state is unfixable.
+      debugPrint('PhishGuard queue read failed: $error');
       _error = _messageFor(error);
       _state = QueueState.error;
     }
@@ -93,6 +96,7 @@ class CasesProvider extends ChangeNotifier {
     notifyListeners();
     _subscription = _repository
         .watchCases(ownerId: _asAnalyst ? null : uid)
+        .timeout(const Duration(seconds: 12))
         .listen(
       (CasesSnapshot snapshot) {
         _cases = snapshot.cases;
@@ -102,6 +106,7 @@ class CasesProvider extends ChangeNotifier {
         notifyListeners();
       },
       onError: (Object error) {
+        debugPrint('PhishGuard queue stream failed: $error');
         _error = _messageFor(error);
         _state = QueueState.error;
         notifyListeners();
@@ -110,6 +115,10 @@ class CasesProvider extends ChangeNotifier {
   }
 
   static String _messageFor(Object error) {
+    if (error is TimeoutException) {
+      return 'The queue did not answer within 12 seconds. '
+          'This is a timeout, not a permission problem.';
+    }
     if (error is FirebaseException) {
       switch (error.code) {
         case 'permission-denied':
