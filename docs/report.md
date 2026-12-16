@@ -1,7 +1,8 @@
 # PhishGuard - Technical Project Report
 
 Course project: multi-screen Flutter application with Firebase and a live
-external API. Author: Sayed Wahby. Repository: `sayedwahby/phishguard`.
+external API. Author: Sayed Wahby. Repository: `Seik000/phishguard`, live at
+https://seik000.github.io/phishguard/.
 
 ---
 
@@ -267,3 +268,64 @@ Enabling Blaze switches the upload path on with no other change.
   deprecates `package:flutter/material.dart`, so the app imports
   `package:material_ui/material_ui.dart` and declares `material_ui` as a
   dependency; every other analyzer finding was cleared rather than suppressed.
+
+## 10. Three failures worth reporting
+
+The three problems below are the ones I would put in front of a marker, because
+each of them looked like something else on the surface, and each of them changed
+how the app reports a failure rather than only how it works.
+
+**A refused read that rendered as an empty queue.** With the role model in place,
+a reporter's queue went blank: no error, no cases, nothing to explain it. The
+read was being refused by the security rules, and the widget that consumed the
+snapshot had no case for "refused", so the refusal became an empty list. That is
+the worst outcome available to a triage tool, because an empty queue is a normal
+state and the user has no reason to doubt it. The fix was to stop letting the
+stream swallow its own errors: the provider now keeps an error state with the
+Firestore code in it, the queue renders that message instead of a blank list,
+and the app prints the real error to the console so a developer sees the same
+thing the user does. The same class of bug then showed up at sign-up. A fresh
+account landed on "Your account is not allowed to read these cases" even though
+the account was fine, and pressing Retry immediately worked. The profile document
+is written at sign-up and the first queue read can reach the rules a moment
+before that document is visible to them, so the read is refused for a real
+reason and the app believed it. I captured the console while signing up a new
+account, and this is what the app printed, verbatim:
+
+    PhishGuard queue stream refused (attempt 1 of 3), retrying in 400ms:
+    [cloud_firestore/permission-denied] Missing or insufficient permissions.
+    PhishGuard queue stream refused (attempt 2 of 3), retrying in 1200ms:
+    [cloud_firestore/permission-denied] Missing or insufficient permissions.
+
+Both read paths now climb one short ladder, 400ms, 1.2s and 2.5s, and log every
+refusal with its attempt number before the app will show that refusal to a user.
+
+**A query that silently ran as the wrong one.** The analyst view was meant to
+show every case; it showed none. The role resolved a moment after the screen was
+built, and the subscription had already been created from `didChangeDependencies`,
+which does not run again when the role arrives. So the analyst was subscribed to
+the reporter query, `ownerId == uid`, which correctly returned nothing, and the
+screen looked broken rather than wrong. The fix has two halves: the queue now
+reconciles its subscription on every frame and re-subscribes when the uid or the
+role changes, and the app bar states which query is running, "my cases" or "all
+cases". The second half is the one I would defend in a viva: a queue that says
+which query it ran turns the next bug of this kind from an afternoon into a
+glance. It also taught me why the rules had to be two separate `allow read`
+statements. A list query is allowed only if one single statement can prove it for
+every result, so mixing a `get()`-based role check with an ownership check inside
+one `||` makes the whole query unprovable, and Firestore drops every document
+instead of raising an error. The two statements are there so the analyst clause
+can stand on its own.
+
+**An error that lied about a saved comment.** An analyst posted a note on a case
+filed before the workflow fields existed and got "Comment failed:
+[cloud_firestore/permission-denied] Missing or insufficient permissions." The
+comment had in fact been saved. `addComment` writes the comment document and then
+increments the counters on the case, and the case update was the part the rules
+refused. The obvious reaction, pressing send again, posts the same note twice,
+which is exactly what I did before I checked Firestore and found both copies. The
+comment is the record and the counters are bookkeeping, so the counter write now
+runs in its own `try`/`catch` and logs its failure instead of failing the comment.
+The lesson is narrower than "handle errors": a write that reports failure for an
+operation that succeeded is worse than a write that reports nothing, because it
+turns a correct result into a user action that creates a second, wrong one.
