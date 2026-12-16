@@ -123,4 +123,25 @@ void main() {
       expect(comment.createdAt, DateTime.utc(2026, 12, 16, 1, 10));
     });
   });
+
+  test('absent optional fields are left out of the Firestore map', () {
+    final CaseFile caseFile = CaseFile(
+      id: '',
+      ownerId: 'uid-1',
+      title: 'Fake HBL login',
+      rawText: 'verify your account',
+      verdict: Verdict.malicious,
+      riskScore: 100,
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+    );
+
+    final Map<String, dynamic> map = caseFile.toMap();
+
+    expect(map.values.any((dynamic v) => v == null), isFalse,
+        reason: 'a null would make the create rule think evidence is present');
+    expect(map.containsKey('evidenceBase64'), isFalse);
+    expect(map['title'], 'Fake HBL login');
+    expect(map['verdict'], 'malicious');
+  });
 }

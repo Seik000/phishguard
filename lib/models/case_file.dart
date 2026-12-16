@@ -119,6 +119,10 @@ class CaseFile {
 
   /// Firestore representation. Dates are written as ISO strings so the model
   /// stays free of Firebase types; the repository converts to Timestamps.
+  ///
+  /// Absent optional fields are left out rather than written as null: the
+  /// security rules treat "present" as "this case carries evidence", so a null
+  /// would make a screenshot-less case fail the create rule.
   Map<String, dynamic> toMap() => <String, dynamic>{
         'ownerId': ownerId,
         'title': title,
@@ -137,7 +141,7 @@ class CaseFile {
         'lastCommentBy': lastCommentBy,
         'lastCommentAt': lastCommentAt?.toUtc().toIso8601String(),
         'meetingRoom': meetingRoom,
-      };
+      }..removeWhere((String key, dynamic value) => value == null);
 
   factory CaseFile.fromMap(Map<String, dynamic> map, {String id = ''}) {
     return CaseFile(
