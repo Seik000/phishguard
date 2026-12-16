@@ -20,18 +20,23 @@ class QueueScreen extends StatefulWidget {
 }
 
 class _QueueScreenState extends State<QueueScreen> {
+  String? _watchedUid;
+  bool? _watchedAsAnalyst;
+
+  /// The role arrives with the profile document, after the first frame. If the
+  /// subscription is built before it lands, a reporter query is left running
+  /// while the header already says "Triage queue", which is an analyst staring
+  /// at an empty list. So re-subscribe whenever the resolved role changes.
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final AuthProvider auth = context.read<AuthProvider>();
-      final String? uid = auth.user?.uid;
-      if (uid != null) {
-        context
-            .read<CasesProvider>()
-            .watch(uid, asAnalyst: auth.isAnalyst);
-      }
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final AuthProvider auth = Provider.of<AuthProvider>(context);
+    final String? uid = auth.user?.uid;
+    if (uid == null) return;
+    if (uid == _watchedUid && auth.isAnalyst == _watchedAsAnalyst) return;
+    _watchedUid = uid;
+    _watchedAsAnalyst = auth.isAnalyst;
+    context.read<CasesProvider>().watch(uid, asAnalyst: auth.isAnalyst);
   }
 
   Future<void> _openNewCase() async {
