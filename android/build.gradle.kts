@@ -43,18 +43,13 @@ subprojects {
 }
 
 // Android lint crashes on this plugin set under the runner's JDK
-// (NoSuchMethodError inside lint's own Kotlin parser). It is not part of the
-// deliverable, so release lint is switched off for every Android module.
+// (NoSuchMethodError inside lint's own Kotlin parser, in
+// :firebase_core:lintVitalAnalyzeRelease). Lint is not part of the deliverable,
+// so its tasks are switched off for every module.
 subprojects {
-    plugins.withId("com.android.library") {
-        afterEvaluate {
-            val android = extensions.findByName("android") ?: return@afterEvaluate
-            try {
-                android.withGroovyBuilder {
-                    "lint" { "checkReleaseBuilds"(false) }
-                }
-            } catch (_: Exception) {
-            }
-        }
+    tasks.matching { task ->
+        task.name.startsWith("lintVital") || task.name == "lint" || task.name == "lintReport"
+    }.configureEach {
+        enabled = false
     }
 }
