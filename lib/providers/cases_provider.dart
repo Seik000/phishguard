@@ -88,7 +88,10 @@ class CasesProvider extends ChangeNotifier {
     if (_asAnalyst) {
       _subscription?.cancel();
       _subscription = null;
-      unawaited(_loadOnce());
+      // Deferred: _subscribe is called from didChangeDependencies, and a
+      // notifyListeners() in the middle of a build is how the queue ended up
+      // stuck in its loading state.
+      unawaited(Future<void>.microtask(_loadOnce));
       return;
     }
     if (_cases.isEmpty) _state = QueueState.loading;
