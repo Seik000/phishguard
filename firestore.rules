@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// PhishGuard security rules.
+//
+// Model: a case belongs to exactly one analyst. Nothing is readable unless the
+// signed-in uid owns it, and the fields a client may change after creation are
+// limited to the ones the comment flow needs. A client can never rewrite a
+// verdict, a score or an indicator after the case is filed, so the evidence a
+// case carries cannot be edited to look better.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // The analyst's own profile: push tokens and a display name, nothing else.
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(
+             ['fcmTokens', 'updatedAt', 'displayName', 'email'])
+        && request.resource.data.fcmTokens.size() <= 5;
+      allow delete: if false;
+    }
+
+    match /cases/{caseId} {
+
+      function ownedByCaller() {
+        return signedIn() && resource.data.ownerId == request.auth.uid;
+      }
+
+      allow read: if ownedByCaller();
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.rawText is string
+        && request.resource.data.rawText.size() <= 20000
+        && request.resource.data.riskScore is int
+        && request.resource.data.riskScore >= 0
+        && request.resource.data.riskScore <= 100
+        && request.resource.data.verdict in
+             ['malicious', 'suspicious', 'benign', 'unknown']
+        && request.resource.data.indicators.size() <= 100
+        && request.resource.data.intel.size() <= 50;
+
+      // Only the bookkeeping fields the comment flow touches.
+      allow update: if ownedByCaller()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+             ['commentCount', 'lastCommentBy', 'lastCommentAt', 'updatedAt']);
+
+      allow delete: if ownedByCaller();
+
+      // The war-room thread. Readable and writable only while the parent case
+      // is owned by the caller; a comment can never be edited or deleted.
+      match /comments/{commentId} {
+        function parentIsOwned() {
+          return signedIn()
+            && get(/databases/$(database)/documents/cases/$(caseId))
+                 .data.ownerId == request.auth.uid;
+        }
+
+        allow read: if parentIsOwned();
+
+        allow create: if parentIsOwned()
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.authorName.size() <= 60;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Everything not named above is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

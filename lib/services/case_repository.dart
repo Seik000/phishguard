@@ -1,0 +1,104 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/case_comment.dart';
+import '../models/case_file.dart';
+import 'meeting_service.dart';
+
+/// One emission of the case queue, with Firestore's own answer on whether the
+/// data came from the device cache (that is how the offline banner is driven).
+class CasesSnapshot {
+  const CasesSnapshot({required this.cases, required this.fromCache});
+
+  final List<CaseFile> cases;
+  final bool fromCache;
+}
+
+/// All reads and writes for triage cases.
+///
+/// Firestore is used as a document store with an offline cache, so the queue
+/// still opens with no network and shows what it has.
+class CaseRepository {
+  CaseRepository({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> get _cases =>
+      _db.collection('cases');
+
+  Stream<CasesSnapshot> watchCases(String ownerId) {
+    return _cases
+        .where('ownerId', isEqualTo: ownerId)
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snapshot) => CasesSnapshot(
+              cases: snapshot.docs
+                  .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+                      _fromDoc(doc))
+                  .toList(growable: false),
+              fromCache: snapshot.metadata.isFromCache,
+            ));
+  }
+
+  Stream<CaseFile> watchCase(String caseId) {
+    return _cases.doc(caseId).snapshots().map((DocumentSnapshot<Map<String, dynamic>> doc) => _fromDoc(doc));
+  }
+
+  Stream<List<CaseComment>> watchComments(String caseId) {
+    return _cases
+        .doc(caseId)
+        .collection('comments')
+        .orderBy('createdAt', descending: false)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snapshot) => snapshot.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+                CaseComment.fromMap(doc.data(), id: doc.id, caseId: caseId))
+            .toList(growable: false));
+  }
+
+  Future<CaseFile> createCase(CaseFile draft) async {
+    final DocumentReference<Map<String, dynamic>> ref = _cases.doc();
+    final Map<String, dynamic> data = draft.toMap()
+      ..['createdAt'] = FieldValue.serverTimestamp()
+      ..['updatedAt'] = FieldValue.serverTimestamp()
+      ..['meetingRoom'] = MeetingService.roomFor(ref.id);
+    await ref.set(data);
+    return draft.copyWith(id: ref.id, meetingRoom: MeetingService.roomFor(ref.id));
+  }
+
+  Future<void> addComment({
+    required String caseId,
+    required CaseComment comment,
+  }) async {
+    final DocumentReference<Map<String, dynamic>> caseRef = _cases.doc(caseId);
+    await caseRef.collection('comments').doc().set(
+      comment.toMap()..['createdAt'] = FieldValue.serverTimestamp(),
+    );
+    await caseRef.update(<String, dynamic>{
+      'commentCount': FieldValue.increment(1),
+      'lastCommentBy': comment.authorName,
+      'lastCommentAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> deleteCase(String caseId) => _cases.doc(caseId).delete();
+
+  CaseFile _fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final Map<String, dynamic> data = doc.data() ?? <String, dynamic>{};
+    return CaseFile.fromMap(<String, dynamic>{
+      ...data,
+      'createdAt': _toDate(data['createdAt']),
+      'updatedAt': _toDate(data['updatedAt']),
+      'lastCommentAt': _toDate(data['lastCommentAt']),
+    }, id: doc.id);
+  }
+
+  static DateTime? _toDate(Object? value) {
+    if (value is Timestamp) return value.toDate().toUtc();
+    if (value is DateTime) return value.toUtc();
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
+    return null;
+  }
+}

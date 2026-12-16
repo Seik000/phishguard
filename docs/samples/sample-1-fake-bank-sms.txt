@@ -1,0 +1,4 @@
+HBL ALERT: Your account has been suspended due to unusual activity.
+Verify your account within 24 hours or it will be closed.
+Login to continue: hxxps://hbl-secure-verify[.]top/login
+Support: alerts@hbl-secure-verify.top
