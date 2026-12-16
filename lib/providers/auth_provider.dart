@@ -32,6 +32,7 @@ class AuthProvider extends ChangeNotifier {
   String? _error;
   String? _fcmToken;
   String? _role;
+  bool _profileReady = false;
 
   AuthStatus get status => _status;
   User? get user => _user;
@@ -44,6 +45,11 @@ class AuthProvider extends ChangeNotifier {
   String? get role => _role;
   bool get isAnalyst => _role == ProfileService.analystRole;
   bool get isReporter => _role == ProfileService.reporterRole;
+
+  /// True once the profile document has been read (or the read failed). The
+  /// queue waits for this: subscribing before the role is known means the
+  /// first query is a guess, and a wrong guess shows an empty queue.
+  bool get profileReady => _profileReady;
 
   String get displayName {
     final String? name = _user?.displayName;
@@ -58,6 +64,10 @@ class AuthProvider extends ChangeNotifier {
   void _onUser(User? user) {
     _user = user;
     _status = user == null ? AuthStatus.signedOut : AuthStatus.signedIn;
+    if (user == null) {
+      _role = null;
+      _profileReady = false;
+    }
     notifyListeners();
     if (user != null) {
       unawaited(_bootstrap(user));
@@ -86,6 +96,7 @@ class AuthProvider extends ChangeNotifier {
       // A missing profile shows up as an empty queue, not as a crash.
       _role = null;
     }
+    _profileReady = true;
     notifyListeners();
   }
 

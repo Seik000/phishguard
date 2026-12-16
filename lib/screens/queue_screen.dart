@@ -32,7 +32,9 @@ class _QueueScreenState extends State<QueueScreen> {
     super.didChangeDependencies();
     final AuthProvider auth = Provider.of<AuthProvider>(context);
     final String? uid = auth.user?.uid;
-    if (uid == null) return;
+    // Nothing is subscribed until the role is known, so the first query is the
+    // right one and there is no re-subscribe to get wrong.
+    if (uid == null || !auth.profileReady) return;
     if (uid == _watchedUid && auth.isAnalyst == _watchedAsAnalyst) return;
     _watchedUid = uid;
     _watchedAsAnalyst = auth.isAnalyst;
@@ -119,13 +121,16 @@ class _QueueScreenState extends State<QueueScreen> {
               final double horizontal =
                   constraints.maxWidth >= 900 ? 40 : 18;
               return AsyncStateView(
-                isLoading: cases.state == QueueState.loading,
+                isLoading:
+                    !auth.profileReady || cases.state == QueueState.loading,
                 isEmpty: cases.state == QueueState.empty,
                 errorMessage: cases.state == QueueState.error
                     ? cases.error
                     : null,
                 onRetry: cases.retry,
-                loadingLabel: 'Syncing cases',
+                loadingLabel: auth.profileReady
+                    ? 'Syncing cases'
+                    : 'Loading your profile',
                 emptyIcon: Icons.verified_user_outlined,
                 emptyTitle: auth.isAnalyst
                     ? 'The queue is empty'
