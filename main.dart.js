@@ -30599,6 +30599,7 @@ _.e=d
 _.f=null
 _.r=!1
 _.y=_.w=null
+_.z=!1
 _.L$=0
 _.U$=e
 _.ac$=_.ab$=0},
@@ -101957,7 +101958,8 @@ al7(a){var s,r=this
 r.f=a
 s=a==null
 r.e=s?B.Ev:B.Ew
-r.aD()
+if(s){r.y=null
+r.z=!1}r.aD()
 if(!s)r.uf(a)},
 uf(a){return this.ab5(a)},
 ab5(a){var s=0,r=A.v(t.H),q=this
@@ -101992,7 +101994,8 @@ s=5
 break
 case 2:s=1
 break
-case 5:o.aD()
+case 5:o.z=!0
+o.aD()
 return A.t(null,r)
 case 1:return A.r(p.at(-1),r)}})
 return A.u($async$uv,r)},
@@ -102803,7 +102806,7 @@ s.toString
 r=A.hK(s,!0,t.W0)
 s=r.f
 q=s==null?null:s.a.c.a.a
-if(q==null)return
+if(q==null||!r.z)return
 if(q===p.d&&r.y==="analyst"===p.e)return
 p.d=q
 p.e=r.y==="analyst"
@@ -102826,7 +102829,7 @@ m.toString
 A.hK(m,!1,t.cy).NX(n,o.y==="analyst")}case 1:return A.t(q,r)}})
 return A.u($async$zZ,r)},
 M(a){var s=null,r=A.hK(a,!0,t.cy),q=A.hK(a,!0,t.W0),p=t.p,o=A.dn(A.b([A.bf(q.y==="analyst"?"Triage queue":"My reports",s,s,s,s,s,s),A.bf(q.gj5(),s,s,s,B.Zj,s,s)],p),B.a6,B.A,B.G)
-return A.Tf(A.aIY(A.b([A.CX(s,s,s,B.K8,s,s,r.ga2D(),s,s,s,"Refresh"),new A.xn(new A.aBO(q),new A.aBP(a),"Account",B.Kc,s,t.iX)],p),o),A.tE(!0,new A.F8(A.QO(new A.aBQ(r,q)),new A.aBR(r),B.b6,B.cj,s),!0),new A.wi(B.K4,B.bJ,B.b6,this.galg(),B.D7,s))}}
+return A.Tf(A.aIY(A.b([A.CX(s,s,s,B.K8,s,s,r.ga2D(),s,s,s,"Refresh"),new A.xn(new A.aBO(q),new A.aBP(a),"Account",B.Kc,s,t.iX)],p),o),A.tE(!0,new A.F8(A.QO(new A.aBQ(q,r)),new A.aBR(r),B.b6,B.cj,s),!0),new A.wi(B.K4,B.bJ,B.b6,this.galg(),B.D7,s))}}
 A.aBL.prototype={
 $1(a){return B.Qo},
 $S:692}
@@ -102848,11 +102851,14 @@ case 1:return A.t(q,r)}})
 return A.u($async$$0,r)},
 $S:11}
 A.aBQ.prototype={
-$2(a,b){var s,r,q,p,o=null,n=b.b>=900?40:18,m=this.a,l=m.f,k=l===B.Bb?m.r:o,j=m.ga2D(),i=this.b,h=i.y==="analyst",g=h?"The queue is empty":"You have not reported anything yet"
-h=h?"Nothing has been filed yet. Cases filed by reporters land here for triage.":"Report a suspicious message and PhishGuard checks every link in it against the domain registry."
-s=A.b([new A.RD(m.w,j,o),new A.a1G(m.e.length,m.gaw1(),o),B.dE],t.p)
-for(m=m.e,r=m.length,q=0;q<m.length;m.length===r||(0,A.C)(m),++q){p=m[q]
-s.push(new A.NL(p,new A.aBN(a,p),i.y==="analyst",o))}return new A.vl(l===B.B9,l===B.Ba,k,j,A.aKb(s,new A.ay(n,8,n,96)),g,h,B.Jz,"Syncing cases",o)},
+$2(a,b){var s,r,q,p,o,n,m=null,l=b.b>=900?40:18,k=this.a,j=k.z,i=!j||this.b.f===B.B9,h=this.b,g=h.f,f=g===B.Bb?h.r:m,e=h.ga2D()
+j=j?"Syncing cases":"Loading your profile"
+s=k.y==="analyst"
+r=s?"The queue is empty":"You have not reported anything yet"
+s=s?"Nothing has been filed yet. Cases filed by reporters land here for triage.":"Report a suspicious message and PhishGuard checks every link in it against the domain registry."
+q=A.b([new A.RD(h.w,e,m),new A.a1G(h.e.length,h.gaw1(),m),B.dE],t.p)
+for(h=h.e,p=h.length,o=0;o<h.length;h.length===p||(0,A.C)(h),++o){n=h[o]
+q.push(new A.NL(n,new A.aBN(a,n),k.y==="analyst",m))}return new A.vl(i,g===B.Ba,f,e,A.aKb(q,new A.ay(l,8,l,96)),r,s,B.Jz,j,m)},
 $S:694}
 A.aBN.prototype={
 $0(){return A.oH(this.a,!1).oe(A.aKe(new A.aBM(this.b),null,t.H))},
